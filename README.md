@@ -1,6 +1,12 @@
 # MyMacUninstaller
 
-Versión preliminar 0.1 para Mac con Apple Silicon. El código está preparado para Xcode; aún requiere compilación y pruebas nativas en macOS 15 y 26. No se ha generado un instalador firmado. Mantén la simulación hasta completar [la validación](docs/deliverables/Validacion.md).
+Aplicación preliminar para Mac con Apple Silicon y macOS 15 o posterior. Mantén la simulación hasta completar [la validación](docs/deliverables/Validacion.md).
+
+## Descargar una compilación
+
+En GitHub, abre **Actions > macOS**, selecciona una ejecución correcta de `main` y descarga el artefacto de **Artifacts**. Descomprime la descarga. Abre el DMG y arrastra `MyMacUninstaller.app` a Aplicaciones, o descomprime el ZIP de la app. Ambos contienen la misma compilación. Para comprobar los archivos, ejecuta `shasum -a 256 -c SHA256SUMS` desde la carpeta descomprimida.
+
+La app de Actions lleva firma ad hoc para pruebas internas. Apple no la ha notarizado y Gatekeeper puede impedir su apertura. Consulta [versionado y distribución](docs/deliverables/Validacion.md#versionado-y-github-actions) para generar una versión con Developer ID.
 
 ## Probar en un Mac
 

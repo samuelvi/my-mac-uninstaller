@@ -1,6 +1,12 @@
 # Validación y distribución
 
-Estado: código preliminar. El entorno Linux permite probar el núcleo y analizar la sintaxis Swift, pero no comprobar los tipos de AppKit, SwiftUI, Security y SwiftData ni verificar el comportamiento de Finder y Homebrew en macOS.
+## Versionado y GitHub Actions
+
+[Version.xcconfig](../../Version.xcconfig) define la versión para Debug y Release. Cambia `MARKETING_VERSION` antes de preparar una nueva versión: `mayor.menor.parche`, sin ceros iniciales. `CURRENT_PROJECT_VERSION` es el número de compilación local. En Actions se sustituye por `github.run_number`; un reintento conserva el número. La validación comprueba ambos valores en el `Info.plist` de la app compilada.
+
+El [flujo macOS](../../.github/workflows/macos.yml) usa un Mac con Apple Silicon y macOS 26. Las solicitudes de cambio hacia `main` ejecutan pruebas y compilación. Los envíos a `main`, las etiquetas `v*` y las ejecuciones manuales desde **Actions > macOS > Run workflow** también generan el DMG, la app en ZIP y `SHA256SUMS`. Una etiqueta debe coincidir con la versión del commit, por ejemplo `v0.1.0` para `0.1.0`.
+
+Los artefactos se conservan 30 días en Actions. El nombre identifica versión, compilación, arquitectura y firma. El flujo no crea etiquetas ni publicaciones de GitHub Releases. Para reproducir el paquete de prueba en un Mac, ejecuta `bash scripts/distribute.sh --adhoc`. Los archivos quedan en `build/release.*/artifacts/`.
 
 ## Validación nativa pendiente
 
@@ -18,6 +24,6 @@ Repite en macOS 15 y 26, cada vez sobre una instantánea limpia. Registra la ver
 
 Las reglas iniciales son exclusiones de familia. Faltan reglas positivas comprobadas por versión para cachés y registros. Los boletines de casks requieren revisión manual. No hay análisis exhaustivo de procesos auxiliares, recibos externos ni dependencias ajenas a Homebrew. La comprobación de rutas no es una transacción atómica con Finder. Las operaciones de Homebrew no garantizan reversión. No distribuir hasta completar las pruebas nativas y revisar estos límites.
 
-## Generar DMG
+## Generar un DMG notarizado
 
-Tras validar, configura un identificador de aplicación propio, un certificado Developer ID Application y un perfil de `notarytool` en el llavero. Define `DEVELOPER_ID` con el nombre completo del certificado y `NOTARY_PROFILE` con el nombre del perfil. No guardes credenciales en el proyecto. Ejecuta `bash scripts/distribute.sh` desde la raíz del proyecto. El script valida, firma, envía a Apple para notarizar la app y el DMG, adjunta los tickets, verifica la imagen e imprime SHA-256. El artefacto se guarda en una carpeta nueva `build/release.*/`. Verifica Gatekeeper en otro Mac antes de publicar.
+Tras validar, configura un identificador de aplicación propio, un certificado Developer ID Application y un perfil de `notarytool` en el llavero. Define `DEVELOPER_ID` con el nombre completo del certificado y `NOTARY_PROFILE` con el nombre del perfil. No guardes credenciales en el proyecto. Ejecuta `bash scripts/distribute.sh` desde la raíz del proyecto. El script valida, firma, envía a Apple para notarizar la app y el DMG, adjunta los tickets y verifica la imagen. Guarda el DMG, la app en ZIP y `SHA256SUMS` en `build/release.*/artifacts/`. Verifica Gatekeeper en otro Mac antes de publicar.
