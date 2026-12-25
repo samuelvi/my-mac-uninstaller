@@ -12,7 +12,12 @@ private struct Fixture {
 
     init() throws {
         let fm = FileManager.default
-        let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        // Foundation can shorten /private/var to /var on macOS. The latter is a
+        // symlink, which the removal policy correctly rejects in any ancestor.
+        let physicalPath = try #require(realpath(fm.temporaryDirectory.path, nil))
+        defer { free(physicalPath) }
+        let base = URL(fileURLWithFileSystemRepresentation: physicalPath, isDirectory: true, relativeTo: nil)
+            .appendingPathComponent(UUID().uuidString)
         root = base
         let apps = base.appendingPathComponent("Applications")
         let library = base.appendingPathComponent("Library")
@@ -43,6 +48,8 @@ private struct Fixture {
     let f = try Fixture()
     defer { try? f.clear() }
     let plan = f.review
+    try #require(plan.blockers.isEmpty)
+    try #require(plan.items.map(\.safety) == [.application, .optional])
     let record = try f.recovery.execute(plan, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
     #expect(try f.recovery.journal.history().first?.entries.count == 2)
     try Data("new".utf8).write(to: f.prefs)
@@ -51,7 +58,7 @@ private struct Fixture {
     try FileManager.default.removeItem(at: f.prefs)
     try f.recovery.restore(record, move: FileManager.default.moveItem)
     #expect(try Data(contentsOf: f.prefs) == Data("settings".utf8))
-    #expect(try f.recovery.journal.history()[0].entries.allSatisfy { $0.state == .restored })
+    #expect(try f.recovery.journal.load(record.id).entries.allSatisfy { $0.state == .restored })
 }
 
 @Test func interruptedOperationRecoversFirstItem() throws {
@@ -63,7 +70,7 @@ private struct Fixture {
             return try f.move(url)
         }
     }
-    let saved = try f.recovery.journal.history()[0]
+    let saved = try #require(f.recovery.journal.history().first)
     #expect(saved.entries.map(\.state) == [.trashed, .moving])
     #expect(saved.restorePaths() == [f.app.id])
     try f.recovery.restore(saved, move: FileManager.default.moveItem)
