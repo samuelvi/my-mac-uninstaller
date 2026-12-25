@@ -14,6 +14,8 @@ final class LaunchTests: XCTestCase {
         settings.click()
         let change = app.descendants(matching: .any)["live"]
         XCTAssertTrue(change.waitForExistence(timeout: 5))
-        XCTAssertEqual(change.value as? String, "0")
+        let value = change.value
+        let state = (value as? NSNumber)?.stringValue ?? (value as? String)
+        XCTAssertEqual(state, "0", "Expected changes to be off: \(change.debugDescription)")
     }
 }
