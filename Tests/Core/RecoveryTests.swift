@@ -12,12 +12,14 @@ private struct Fixture {
 
     init() throws {
         let fm = FileManager.default
-        // Foundation can shorten /private/var to /var on macOS. The latter is a
-        // symlink, which the removal policy correctly rejects in any ancestor.
-        let physicalPath = try #require(realpath(fm.temporaryDirectory.path, nil))
-        defer { free(physicalPath) }
-        let base = URL(fileURLWithFileSystemRepresentation: physicalPath, isDirectory: true, relativeTo: nil)
-            .appendingPathComponent(UUID().uuidString)
+        // macOS standardizes /private/var to the /var symlink. Use a disposable
+        // directory under the user's Library, where paths pass the same checks as the app.
+        #if os(macOS)
+        let parent = URL.cachesDirectory
+        #else
+        let parent = fm.temporaryDirectory.resolvingSymlinksInPath()
+        #endif
+        let base = parent.appendingPathComponent("MyMacUninstallerTests-\(UUID().uuidString)")
         root = base
         let apps = base.appendingPathComponent("Applications")
         let library = base.appendingPathComponent("Library")
