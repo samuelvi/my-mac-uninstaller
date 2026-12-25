@@ -46,7 +46,7 @@ El núcleo depende de Foundation. No abre procesos ni hace peticiones de red dir
 
 ## Desarrollo y privacidad
 
-Ejecuta `swift test` desde la carpeta que contiene `Package.swift`. [Tests/Core](Tests/Core/) usa datos simulados y directorios temporales. No requiere dependencias externas de Swift. Los iconos ya están incluidos. Para comprobar la aplicación completa en un Mac de prueba, sigue la [validación nativa](docs/deliverables/Validacion.md).
+Ejecuta `swift test` desde la carpeta que contiene `Package.swift`. [Tests/Core](Tests/Core/) usa datos simulados. Cada prueba de recuperación crea su propio directorio en `./tmp/` y lo elimina al terminar. Git ignora esa carpeta. No se requieren dependencias externas de Swift. Los iconos ya están incluidos. Para comprobar la aplicación completa en un Mac de prueba, sigue la [validación nativa](docs/deliverables/Validacion.md).
 
 Configuración en UserDefaults, eventos en SwiftData y recibos JSON en `~/Library/Application Support/MyMacUninstaller/Journal`. Los recibos contienen rutas locales. La app carece de servidor propio, telemetría y auxiliar privilegiado. Se distribuye fuera del sandbox. Los permisos, la procedencia de paquetes y el estado de procesos son comprobaciones parciales, no garantías de propiedad exclusiva.
 

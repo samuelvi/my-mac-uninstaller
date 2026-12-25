@@ -12,14 +12,10 @@ private struct Fixture {
 
     init() throws {
         let fm = FileManager.default
-        // macOS standardizes /private/var to the /var symlink. Use a disposable
-        // directory under the user's Library, where paths pass the same checks as the app.
-        #if os(macOS)
-        let parent = URL.cachesDirectory
-        #else
-        let parent = fm.temporaryDirectory.resolvingSymlinksInPath()
-        #endif
-        let base = parent.appendingPathComponent("MyMacUninstallerTests-\(UUID().uuidString)")
+        // Avoid macOS's /var symlink without weakening the path checks under test.
+        let project = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let base = project.appendingPathComponent("tmp/recovery-\(UUID().uuidString)")
         root = base
         let apps = base.appendingPathComponent("Applications")
         let library = base.appendingPathComponent("Library")
