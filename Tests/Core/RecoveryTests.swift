@@ -1,0 +1,162 @@
+import Foundation
+import Testing
+@testable import UninstallerCore
+
+private struct Fixture {
+    let root: URL
+    let app: InstalledApp
+    let engine: SafetyEngine
+    let recovery: Recovery
+    let prefs: URL
+    var review: Review { engine.review(app, inventory: [app]) }
+
+    init() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        root = base
+        let apps = base.appendingPathComponent("Applications")
+        let library = base.appendingPathComponent("Library")
+        let appURL = apps.appendingPathComponent("Demo.app")
+        let trash = base.appendingPathComponent("Trash")
+        prefs = library.appendingPathComponent("Preferences/org.example.demo.plist")
+        for dir in [appURL, trash, prefs.deletingLastPathComponent()] {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        try Data("settings".utf8).write(to: prefs)
+        try Data("contents".utf8).write(to: appURL.appendingPathComponent("file"))
+        app = InstalledApp(url: appURL, name: "Demo", bundle: "org.example.demo", version: "2",
+                           team: "TEST", architecture: "arm64", store: false, groups: [], components: [])
+        let scope = RemovalScope(roots: [apps], library: library)
+        engine = SafetyEngine(scope: scope, rules: Rules(version: 1, reviewed: "", entries: []), ignored: [])
+        recovery = Recovery(journal: ReceiptJournal(directory: base.appendingPathComponent("History")), trash: trash, scope: scope)
+    }
+
+    func move(_ source: URL) throws -> URL {
+        let destination = recovery.trash.appendingPathComponent(source.lastPathComponent)
+        try FileManager.default.moveItem(at: source, to: destination)
+        return destination
+    }
+    func clear() throws { try FileManager.default.removeItem(at: root) }
+}
+
+@Test func journalRoundTripAndConflict() throws {
+    let f = try Fixture()
+    defer { try? f.clear() }
+    let plan = f.review
+    let record = try f.recovery.execute(plan, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
+    #expect(try f.recovery.journal.history().first?.entries.count == 2)
+    try Data("new".utf8).write(to: f.prefs)
+    #expect(throws: Problem.self) { try f.recovery.restore(record, move: FileManager.default.moveItem) }
+    #expect(try Data(contentsOf: f.prefs) == Data("new".utf8))
+    try FileManager.default.removeItem(at: f.prefs)
+    try f.recovery.restore(record, move: FileManager.default.moveItem)
+    #expect(try Data(contentsOf: f.prefs) == Data("settings".utf8))
+    #expect(try f.recovery.journal.history()[0].entries.allSatisfy { $0.state == .restored })
+}
+
+@Test func interruptedOperationRecoversFirstItem() throws {
+    let f = try Fixture()
+    defer { try? f.clear() }
+    #expect(throws: Problem.self) {
+        _ = try f.recovery.execute(f.review, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}) { url in
+            if url.path == f.prefs.path { throw Problem("simulated failure") }
+            return try f.move(url)
+        }
+    }
+    let saved = try f.recovery.journal.history()[0]
+    #expect(saved.entries.map(\.state) == [.trashed, .moving])
+    #expect(saved.restorePaths() == [f.app.id])
+    try f.recovery.restore(saved, move: FileManager.default.moveItem)
+    #expect(FileManager.default.fileExists(atPath: f.app.id))
+    #expect(try f.recovery.journal.load(saved.id).issue != nil)
+}
+
+@Test func refuseReplacedFileBeforeFirstMove() throws {
+    let f = try Fixture()
+    defer { try? f.clear() }
+    let plan = f.review
+    try Data("replacement".utf8).write(to: f.prefs, options: .atomic)
+    #expect(throws: Problem.self) {
+        _ = try f.recovery.execute(plan, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
+    }
+    #expect(FileManager.default.fileExists(atPath: f.app.id))
+}
+
+@Test func protectedLinksAndDuplicateIdentity() throws {
+    let f = try Fixture()
+    defer { try? f.clear() }
+    let duplicate = f.engine.review(f.app, inventory: [f.app, f.app])
+    #expect(duplicate.items.last?.safety == .protected)
+    try FileManager.default.removeItem(at: f.prefs)
+    try FileManager.default.createSymbolicLink(at: f.prefs, withDestinationURL: f.app.url)
+    #expect(f.review.items.last?.safety == .blocked)
+    #expect(throws: Problem.self) {
+        _ = try f.recovery.execute(f.review, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
+    }
+    #expect(!RemovalScope.validID("../evil"))
+    #expect(!RemovalScope.validID("org..demo"))
+}
+
+@Test func activeAppAndUnexpectedItemsAreBlocked() throws {
+    let f = try Fixture()
+    defer { try? f.clear() }
+    let plan = f.review
+    #expect(throws: Problem.self) {
+        _ = try f.recovery.execute(plan, selected: [f.app.id], current: f.review, validate: { throw Problem("running") }, move: f.move)
+    }
+    #expect(throws: Problem.self) {
+        _ = try f.recovery.execute(plan, selected: [f.app.id, f.root.appendingPathComponent("Documents").path],
+                                   current: f.review, validate: {}, move: f.move)
+    }
+    #expect(try f.recovery.journal.history().isEmpty)
+    #expect(FileManager.default.fileExists(atPath: f.app.id))
+}
+
+@Test func keepCachesSupportAndSimilarNames() throws {
+    let f = try Fixture()
+    defer { try? f.clear() }
+    let fm = FileManager.default
+    for path in ["Application Support/org.example.demo", "Caches/org.example.demo", "Caches/org.example.demo.extra"] {
+        try fm.createDirectory(at: f.engine.scope.library.appendingPathComponent(path), withIntermediateDirectories: true)
+    }
+    let review = f.review
+    #expect(review.items.filter { $0.safety == .protected }.count == 2)
+    #expect(!review.items.contains { $0.id.hasSuffix(".extra") })
+    _ = try f.recovery.execute(review, selected: [f.app.id], current: f.review, validate: {}, move: f.move)
+    #expect(fm.fileExists(atPath: f.prefs.path))
+    #expect(fm.fileExists(atPath: f.engine.scope.library.appendingPathComponent("Caches/org.example.demo").path))
+}
+
+@Test func staleRestoreCannotSilentlyChangeTheConfirmedSelection() throws {
+    let f = try Fixture()
+    defer { try? f.clear() }
+    let record = try f.recovery.execute(f.review, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
+    try f.recovery.restore(record, only: f.prefs.path, move: FileManager.default.moveItem)
+    #expect(throws: Problem.self) {
+        try f.recovery.restore(record, move: FileManager.default.moveItem)
+    }
+    #expect(!FileManager.default.fileExists(atPath: f.app.id))
+}
+
+@Test func preferencesRequireTheExactAppInTheInventory() throws {
+    let f = try Fixture()
+    defer { try? f.clear() }
+    let other = InstalledApp(url: f.app.url.deletingLastPathComponent().appendingPathComponent("Other.app"),
+                             name: "Other", bundle: f.app.bundle, version: "2", team: "TEST",
+                             architecture: "arm64", store: false, groups: [], components: [])
+    let review = f.engine.review(f.app, inventory: [other])
+    #expect(review.items.first { $0.id == f.prefs.path }?.safety == .protected)
+}
+
+@Test func newBlockerCancelsRemovalBeforeWritingTheJournal() throws {
+    let f = try Fixture()
+    defer { try? f.clear() }
+    let confirmed = f.review
+    let current = f.engine.review(f.app, inventory: [f.app], running: true)
+    #expect(throws: Problem.self) {
+        _ = try f.recovery.execute(confirmed, selected: confirmed.initialSelection, current: current,
+                                   validate: {}, move: f.move)
+    }
+    #expect(try f.recovery.journal.history().isEmpty)
+    #expect(FileManager.default.fileExists(atPath: f.app.id))
+}

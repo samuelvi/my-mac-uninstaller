@@ -1,0 +1,24 @@
+enum SectionID: String, CaseIterable, Identifiable {
+    case overview, apps, remnants, protectedApps, installed, discover, updates, dependencies,
+         services, taps, alerts, patches, coverage, history, settings
+    var id: Self { self }
+    var info: (String, String) {
+        switch self {
+        case .overview: (tr("Overview", "Resumen"), "rectangle.grid.2x2")
+        case .apps: (tr("Applications", "Aplicaciones"), "square.grid.2x2")
+        case .remnants: (tr("Leftovers", "Residuos"), "doc.text.magnifyingglass")
+        case .protectedApps: (tr("Protected", "Protegidas"), "lock")
+        case .installed: (tr("Installed", "Instalados"), "shippingbox")
+        case .discover: (tr("Discover", "Explorar"), "magnifyingglass")
+        case .updates: (tr("Updates", "Actualizaciones"), "arrow.down.circle")
+        case .dependencies: (tr("Dependencies", "Dependencias"), "point.3.connected.trianglepath.dotted")
+        case .services: (tr("Services", "Servicios"), "gearshape.2")
+        case .taps: (tr("Repositories", "Repositorios"), "externaldrive.connected.to.line.below")
+        case .alerts: (tr("Advisories", "Vulnerabilidades"), "shield.lefthalf.filled")
+        case .patches: (tr("Patches", "Parches"), "bandage")
+        case .coverage: (tr("Coverage", "Cobertura"), "checklist")
+        case .history: (tr("History", "Historial"), "clock.arrow.circlepath")
+        case .settings: (tr("Settings", "Ajustes"), "gear")
+        }
+    }
+}

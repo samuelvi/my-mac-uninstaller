@@ -1,0 +1,17 @@
+.build/
+.tmp/
+.work/
+.worktrees/
+/docs/wip/
+/docs/deliverables/*.zip
+build/
+DerivedData/
+xcuserdata/
+.DS_Store
+*.xcuserstate
+.env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.provisionprofile

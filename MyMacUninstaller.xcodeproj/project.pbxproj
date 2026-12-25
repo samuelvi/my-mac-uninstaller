@@ -1,0 +1,60 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 77;
+ objects = {
+  A00000000000000000000001 = {
+   isa = PBXProject;
+   attributes = { BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 1620; TargetAttributes = {
+    A00000000000000000000002 = {CreatedOnToolsVersion = 16.2;};
+    A00000000000000000000003 = {CreatedOnToolsVersion = 16.2; TestTargetID = A00000000000000000000002;};
+   }; };
+   buildConfigurationList = A00000000000000000000010;
+   developmentRegion = en; knownRegions = (en, es, Base,);
+   mainGroup = A00000000000000000000004;
+   preferredProjectObjectVersion = 77;
+   productRefGroup = A00000000000000000000005;
+   projectDirPath = ""; projectRoot = "";
+   targets = (A00000000000000000000002, A00000000000000000000003,);
+  };
+  A00000000000000000000002 = {
+   isa = PBXNativeTarget; buildConfigurationList = A00000000000000000000011;
+   buildPhases = (A00000000000000000000020,A00000000000000000000021,A00000000000000000000022,);
+   buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A00000000000000000000006,);
+   name = MyMacUninstaller; productName = MyMacUninstaller;
+   productReference = A00000000000000000000008; productType = "com.apple.product-type.application";
+  };
+  A00000000000000000000003 = {
+   isa = PBXNativeTarget; buildConfigurationList = A00000000000000000000012;
+   buildPhases = (A00000000000000000000023,A00000000000000000000024,A00000000000000000000025,);
+   buildRules = (); dependencies = (A00000000000000000000026,); fileSystemSynchronizedGroups = (A00000000000000000000007,);
+   name = UITests; productName = UITests;
+   productReference = A00000000000000000000009; productType = "com.apple.product-type.bundle.ui-testing";
+  };
+  A00000000000000000000004 = {isa = PBXGroup; children = (A00000000000000000000006,A00000000000000000000007,A00000000000000000000005,); sourceTree = "<group>";};
+  A00000000000000000000005 = {isa = PBXGroup; children = (A00000000000000000000008,A00000000000000000000009,); name = Products; sourceTree = "<group>";};
+  A00000000000000000000006 = {isa = PBXFileSystemSynchronizedRootGroup; path = MyMacUninstaller; sourceTree = "<group>";};
+  A00000000000000000000007 = {isa = PBXFileSystemSynchronizedRootGroup; path = Tests/UI; sourceTree = "<group>";};
+  A00000000000000000000008 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = MyMacUninstaller.app; sourceTree = BUILT_PRODUCTS_DIR;};
+  A00000000000000000000009 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = UITests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+  A00000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000030,A00000000000000000000031,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+  A00000000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000032,A00000000000000000000033,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+  A00000000000000000000012 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000034,A00000000000000000000035,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+  A00000000000000000000020 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+  A00000000000000000000021 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+  A00000000000000000000022 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+  A00000000000000000000023 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+  A00000000000000000000024 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+  A00000000000000000000025 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+  A00000000000000000000026 = {isa = PBXTargetDependency; target = A00000000000000000000002; targetProxy = A00000000000000000000027;};
+  A00000000000000000000027 = {isa = PBXContainerItemProxy; containerPortal = A00000000000000000000001; proxyType = 1; remoteGlobalIDString = A00000000000000000000002; remoteInfo = MyMacUninstaller;};
+  A00000000000000000000030 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {ARCHS = arm64; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 15.0; SWIFT_VERSION = 6.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; GENERATE_INFOPLIST_FILE = YES; CODE_SIGN_IDENTITY = "-"; CLANG_ENABLE_MODULES = YES;};};
+  A00000000000000000000031 = {isa = XCBuildConfiguration; name = Release; buildSettings = {ARCHS = arm64; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 15.0; SWIFT_VERSION = 6.0; SWIFT_OPTIMIZATION_LEVEL = "-O"; GENERATE_INFOPLIST_FILE = YES; CODE_SIGN_IDENTITY = "-"; CLANG_ENABLE_MODULES = YES;};};
+  A00000000000000000000032 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = org.mymacuninstaller.app; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 0.1.0; ENABLE_HARDENED_RUNTIME = YES; ENABLE_APP_SANDBOX = NO; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities"; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;};};
+  A00000000000000000000033 = {isa = XCBuildConfiguration; name = Release; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = org.mymacuninstaller.app; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 0.1.0; ENABLE_HARDENED_RUNTIME = YES; ENABLE_APP_SANDBOX = NO; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities"; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;};};
+  A00000000000000000000034 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = org.mymacuninstaller.UITests; TEST_TARGET_NAME = MyMacUninstaller;};};
+  A00000000000000000000035 = {isa = XCBuildConfiguration; name = Release; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = org.mymacuninstaller.UITests; TEST_TARGET_NAME = MyMacUninstaller;};};
+ };
+ rootObject = A00000000000000000000001;
+}
