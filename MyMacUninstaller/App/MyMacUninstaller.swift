@@ -23,6 +23,10 @@ import SwiftData
         .modelContainer(for: Event.self)
         .defaultSize(width: 1150, height: 760)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button(tr("Check for Updates…", "Buscar actualizaciones…")) { session.appUpdates.check() }
+                    .disabled(!session.appUpdates.configured || session.appUpdates.checking || session.busy || session.proposal != nil)
+            }
             CommandGroup(after: .toolbar) {
                 Button(tr("Refresh inventory", "Actualizar inventario")) { session.refresh() }
                     .keyboardShortcut("r").disabled(session.busy)

@@ -58,7 +58,13 @@ struct Workspace: View {
             session.context = context
             session.refresh()
         }
-        .onReceive(timer) { _ in session.scheduledScan() }
+        .onChange(of: session.busy) { _, busy in
+            if !busy { session.appUpdates.check(background: true) }
+        }
+        .onReceive(timer) { _ in
+            session.scheduledScan()
+            session.appUpdates.check(background: true)
+        }
         .sheet(item: $session.proposal) { proposal in
             Confirmation(session: session, proposal: proposal)
         }

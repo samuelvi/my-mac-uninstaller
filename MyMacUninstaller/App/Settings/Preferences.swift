@@ -17,6 +17,7 @@ struct Preferences: View {
                         "Arranca en simulación. También puedes autorizar cada operación en su vista previa."))
                 Toggle(tr("Show in menu bar", "Mostrar en la barra de menús"), isOn: $menu)
             }
+            AppUpdateSettings(updater: session.appUpdates)
             Section("Homebrew") {
                 Toggle(tr("Allow Homebrew and network queries", "Permitir Homebrew y consultas de red"),
                        isOn: Binding(get: { brew.enabled }, set: { session.configureBrew(enabled: $0) }))
@@ -42,5 +43,46 @@ struct Preferences: View {
                 }
             }
         }.formStyle(.grouped)
+    }
+}
+
+private struct AppUpdateSettings: View {
+    @Bindable var updater: AppUpdater
+    @State private var token = ""
+    private var trimmed: String { token.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        Section("MyMacUninstaller") {
+            let info = Bundle.main.infoDictionary
+            let version = info?["CFBundleShortVersionString"] as? String ?? ""
+            let build = info?["CFBundleVersion"] as? String ?? ""
+            HStack {
+                Text("\(version) (\(build))")
+                Spacer()
+                if updater.checking { ProgressView().controlSize(.small) }
+                Button(tr("Check for Updates…", "Buscar actualizaciones…")) { updater.check() }
+                    .accessibilityIdentifier("checkAppUpdates")
+            }
+            if updater.configured {
+                Toggle(tr("Check daily while open", "Buscar a diario mientras esté abierta"), isOn: $updater.daily)
+                Text(tr("Private releases require a GitHub token with read-only Contents access to samuelvi/my-mac-uninstaller.",
+                        "Las versiones privadas requieren un token de GitHub con acceso de solo lectura a Contents de samuelvi/my-mac-uninstaller."))
+                    .font(.callout).foregroundStyle(.secondary)
+                HStack {
+                    SecureField(tr("GitHub token", "Token de GitHub"), text: $token)
+                    Button(tr("Save in Keychain", "Guardar en el llavero")) {
+                        updater.setToken(trimmed)
+                        token = ""
+                    }.disabled(trimmed.isEmpty || trimmed.contains(where: \.isWhitespace))
+                    Button(tr("Remove token", "Eliminar token")) {
+                        token = ""
+                        updater.setToken(nil)
+                    }
+                }
+                if let message = updater.message { Text(message).font(.callout) }
+            } else {
+                Text(tr("This build has no Sparkle public key.", "Esta compilación no incluye la clave pública de Sparkle."))
+            }
+        }.disabled(!updater.configured || updater.checking)
     }
 }

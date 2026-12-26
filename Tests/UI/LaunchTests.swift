@@ -10,7 +10,7 @@ final class LaunchTests: XCTestCase {
 
     @MainActor func testLaunchDefaultsToSimulation() {
         let app = XCUIApplication()
-        app.launchArguments = ["-brewEnabled", "NO", "-days", "0", "-AppleLanguages", "(en)"]
+        app.launchArguments = ["-brewEnabled", "NO", "-days", "0", "-dailyAppUpdates", "NO", "-AppleLanguages", "(en)"]
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
         let settings = app.descendants(matching: .any)["settings"]
@@ -34,5 +34,7 @@ final class LaunchTests: XCTestCase {
         let value = change.value
         let state = (value as? NSNumber)?.stringValue ?? (value as? String)
         XCTAssertEqual(state, "0", "Expected changes to be off: \(change.debugDescription)")
+        XCTAssertTrue(app.buttons["checkAppUpdates"].waitForExistence(timeout: 5))
+        capture(window, name: "Settings")
     }
 }

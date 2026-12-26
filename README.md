@@ -2,11 +2,17 @@
 
 Aplicación preliminar para Mac con Apple Silicon y macOS 15 o posterior. Mantén la simulación hasta completar [la validación](docs/deliverables/Validacion.md).
 
-## Descargar una compilación
+## Instalar y actualizar MyMacUninstaller
 
-En GitHub, abre **Actions > macOS**, selecciona una ejecución correcta de `main` y descarga el artefacto de **Artifacts**. Descomprime la descarga. Abre el DMG y arrastra `MyMacUninstaller.app` a Aplicaciones, o descomprime el ZIP de la app. Ambos contienen la misma compilación. Para comprobar los archivos, ejecuta `shasum -a 256 -c SHA256SUMS` desde la carpeta descomprimida.
+Cuando haya una versión estable publicada, inicia sesión en GitHub con acceso al repositorio privado y descarga el [DMG de la última versión](https://github.com/samuelvi/my-mac-uninstaller/releases/latest/download/MyMacUninstaller-arm64.dmg). Abre la imagen, arrastra `MyMacUninstaller.app` a Aplicaciones, expulsa la imagen y abre la copia instalada. Las versiones hasta `0.2.0` necesitan esta primera instalación manual.
 
-La app de Actions lleva firma ad hoc para pruebas internas. Apple no la ha notarizado y Gatekeeper puede impedir su apertura. Consulta [versionado y distribución](docs/deliverables/Validacion.md#versionado-y-github-actions) para generar una versión con Developer ID.
+El DMG no está firmado. La app tiene firma ad hoc, sin notarización de Apple. Gatekeeper puede impedir su apertura. Para verificar una descarga, compara `shasum -a 256 MyMacUninstaller-arm64.dmg` con su entrada en `SHA256SUMS` de la misma [Release](https://github.com/samuelvi/my-mac-uninstaller/releases).
+
+En **Ajustes > MyMacUninstaller**, guarda en el llavero un [token de acceso específico de GitHub](https://github.com/settings/personal-access-tokens/new) limitado a `samuelvi/my-mac-uninstaller`, con **Contents: Read-only**. La sesión del navegador no da acceso a la app. Puedes reemplazar o eliminar el token desde Ajustes.
+
+Usa **MyMacUninstaller > Buscar actualizaciones…** o activa la búsqueda diaria mientras la ventana esté abierta. Sparkle ofrece versiones estables, verifica el catálogo y el ZIP, y solicita confirmación para sustituir la app y reiniciarla. Esta opción es independiente de las actualizaciones de Homebrew. Para reinstalar la misma versión, usa el DMG.
+
+Las compilaciones de prueba siguen disponibles en **Actions > macOS > Artifacts**. Sin clave pública, la búsqueda de actualizaciones queda desactivada. Consulta [configuración y publicación](docs/deliverables/Validacion.md#configurar-sparkle-una-vez).
 
 ## Probar en un Mac
 
@@ -53,7 +59,7 @@ El núcleo depende de Foundation. No abre procesos ni hace peticiones de red dir
 
 ## Desarrollo y privacidad
 
-Ejecuta `swift test` desde la carpeta que contiene `Package.swift`. [Tests/Core](Tests/Core/) usa datos simulados. Cada prueba de recuperación crea su propio directorio en `./tmp/` y lo elimina al terminar. Git ignora esa carpeta. No se requieren dependencias externas de Swift. Los iconos ya están incluidos. Para comprobar la aplicación completa en un Mac de prueba, sigue la [validación nativa](docs/deliverables/Validacion.md).
+Ejecuta `swift test` desde la carpeta que contiene `Package.swift`. [Tests/Core](Tests/Core/) usa datos simulados. Cada prueba de recuperación crea su propio directorio en `./tmp/` y lo elimina al terminar. Git ignora esa carpeta. El núcleo no requiere dependencias externas. Xcode incorpora [Sparkle](https://sparkle-project.org/documentation/) solo a la app. Para comprobar la aplicación completa en un Mac de prueba, sigue la [validación nativa](docs/deliverables/Validacion.md).
 
 Configuración en UserDefaults, eventos en SwiftData y recibos JSON en `~/Library/Application Support/MyMacUninstaller/Journal`. Los recibos contienen rutas locales. La app carece de servidor propio, telemetría y auxiliar privilegiado. Se distribuye fuera del sandbox. Los permisos, la procedencia de paquetes y el estado de procesos son comprobaciones parciales, no garantías de propiedad exclusiva.
 

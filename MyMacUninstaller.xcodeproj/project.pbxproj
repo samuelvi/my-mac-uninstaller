@@ -13,6 +13,7 @@
    buildConfigurationList = A00000000000000000000010;
    developmentRegion = en; knownRegions = (en, es, Base,);
    mainGroup = A00000000000000000000004;
+   packageReferences = (A00000000000000000000040,);
    preferredProjectObjectVersion = 77;
    productRefGroup = A00000000000000000000005;
    projectDirPath = ""; projectRoot = "";
@@ -23,6 +24,7 @@
    buildPhases = (A00000000000000000000020,A00000000000000000000021,A00000000000000000000022,);
    buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A00000000000000000000006,);
    name = MyMacUninstaller; productName = MyMacUninstaller;
+   packageProductDependencies = (A00000000000000000000041,);
    productReference = A00000000000000000000008; productType = "com.apple.product-type.application";
   };
   A00000000000000000000003 = {
@@ -43,7 +45,7 @@
   A00000000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000032,A00000000000000000000033,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
   A00000000000000000000012 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000034,A00000000000000000000035,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
   A00000000000000000000020 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
-  A00000000000000000000021 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+  A00000000000000000000021 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000042,); runOnlyForDeploymentPostprocessing = 0;};
   A00000000000000000000022 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
   A00000000000000000000023 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
   A00000000000000000000024 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
@@ -56,6 +58,9 @@
   A00000000000000000000033 = {isa = XCBuildConfiguration; name = Release; baseConfigurationReference = A0000000000000000000000A; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = org.mymacuninstaller.app; ENABLE_HARDENED_RUNTIME = YES; ENABLE_APP_SANDBOX = NO; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities"; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;};};
   A00000000000000000000034 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = org.mymacuninstaller.UITests; TEST_TARGET_NAME = MyMacUninstaller;};};
   A00000000000000000000035 = {isa = XCBuildConfiguration; name = Release; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = org.mymacuninstaller.UITests; TEST_TARGET_NAME = MyMacUninstaller;};};
+  A00000000000000000000040 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/sparkle-project/Sparkle"; requirement = {kind = exactVersion; version = 2.11.1;};};
+  A00000000000000000000041 = {isa = XCSwiftPackageProductDependency; package = A00000000000000000000040; productName = Sparkle;};
+  A00000000000000000000042 = {isa = PBXBuildFile; productRef = A00000000000000000000041;};
  };
  rootObject = A00000000000000000000001;
 }

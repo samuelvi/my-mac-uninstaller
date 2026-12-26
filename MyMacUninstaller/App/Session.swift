@@ -10,6 +10,7 @@ import SwiftData
     var proposal: Proposal?
     var live = false
     let brew = BrewState()
+    @ObservationIgnored lazy var appUpdates = AppUpdater(session: self)
     private(set) var inventory: Uninstaller.Inventory?
     private(set) var revision = 0
     private(set) var receipts: [Receipt] = []
