@@ -1,14 +1,12 @@
 enum SectionID: String, CaseIterable, Identifiable {
-    case overview, apps, remnants, protectedApps, installed, discover, updates, dependencies,
+    case apps, remnants, installed, discover, updates, dependencies,
          services, taps, alerts, patches, coverage, history, settings
     var id: Self { self }
     var info: (String, String) {
         switch self {
-        case .overview: (tr("Overview", "Resumen"), "rectangle.grid.2x2")
-        case .apps: (tr("Applications", "Aplicaciones"), "square.grid.2x2")
+        case .apps: (tr("Uninstall", "Desinstalar"), "square.grid.2x2")
         case .remnants: (tr("Leftovers", "Residuos"), "doc.text.magnifyingglass")
-        case .protectedApps: (tr("Protected", "Protegidas"), "lock")
-        case .installed: (tr("Installed", "Instalados"), "shippingbox")
+        case .installed: (tr("Packages", "Paquetes"), "shippingbox")
         case .discover: (tr("Discover", "Explorar"), "magnifyingglass")
         case .updates: (tr("Updates", "Actualizaciones"), "arrow.down.circle")
         case .dependencies: (tr("Dependencies", "Dependencias"), "point.3.connected.trianglepath.dotted")

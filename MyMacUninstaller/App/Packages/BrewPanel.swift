@@ -5,14 +5,11 @@ struct BrewPanel: View {
     @State private var marked: Set<String> = []
     @State private var sort = [KeyPathComparator(\PackageInfo.name)]
     @State private var tap = ""
-    @State private var orphaned = false
     @State private var imported: [Kind: [String]] = [:]
     var packages: [PackageInfo] {
-        let brew = session.brew
-        let source = session.page == .discover ? brew.results : session.page == .updates ? brew.updates : brew.packages
+        let source = session.page == .discover ? session.brew.results : session.catalog.packages
         return source.filter { package in
-            (session.page == .discover || session.query.isEmpty || (package.name + package.detail).localizedCaseInsensitiveContains(session.query)) &&
-            (!orphaned || (package.dependencyOnly && package.users(in: brew.packages).isEmpty))
+            session.page == .discover || session.query.isEmpty || (package.name + package.detail).localizedCaseInsensitiveContains(session.query)
         }.sorted(using: sort)
     }
     var chosen: [PackageInfo] { packages.filter { marked.contains($0.id) } }
@@ -26,26 +23,11 @@ struct BrewPanel: View {
                         Button(tr("Export…", "Exportar…")) { exportFile() }.disabled(session.brew.inventory == nil)
                         Button(tr("Import…", "Importar…")) { importFile() }
                     }.fixedSize()
-                    Button("brew doctor") { session.brewQuery(.overview) }
-                    Button("brew update…") { session.plan(.update, []) }
-                }
-                if session.page == .dependencies {
-                    Toggle(tr("Possible orphans", "Posibles huérfanos"), isOn: $orphaned)
-                }
-                if session.page != .discover {
-                    Button(tr("Refresh", "Actualizar lista")) { session.brewQuery(session.page) }
+                    Button(tr("Diagnostics", "Diagnóstico")) { session.diagnostics() }
+                    Button(tr("Refresh catalog…", "Actualizar catálogo…")) { session.plan(.update, []) }
                 }
             }.padding(.horizontal).padding(.top, 12)
-            if session.page == .services {
-                List(session.brew.services) { service in
-                    HStack {
-                        Text(service.name).bold(); Text(service.status ?? "—").foregroundStyle(.secondary); Spacer()
-                        Button(tr("Start…", "Iniciar…")) { session.plan(.start, [service.name]) }
-                        Button(tr("Stop…", "Detener…")) { session.plan(.stop, [service.name]) }
-                        Button(tr("Restart…", "Reiniciar…")) { session.plan(.restart, [service.name]) }
-                    }.padding(.vertical, 4)
-                }
-            } else if session.page == .taps {
+            if session.page == .taps {
                 HStack {
                     TextField("user/repo", text: $tap)
                     Button(tr("Add repository…", "Añadir repositorio…")) { session.plan(.tap, [tap]) }
@@ -61,6 +43,9 @@ struct BrewPanel: View {
                         Button(tr("Search", "Buscar")) { session.brewQuery(.discover, session.query) }
                     }.padding(.horizontal)
                 } else {
+                    Text(tr("Direct installs. Find graphical apps under Uninstall and libraries under Dependencies.",
+                            "Instalaciones directas. Las apps gráficas están en Desinstalar y las bibliotecas en Dependencias."))
+                        .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
                     TextField(tr("Filter packages", "Filtrar paquetes"), text: $session.query).padding(.horizontal)
                 }
                 if !imported.isEmpty {
@@ -77,12 +62,19 @@ struct BrewPanel: View {
                 }
                 Table(packages, selection: $marked, sortOrder: $sort) {
                     TableColumn(tr("Package", "Paquete"), value: \.name)
-                    TableColumn(tr("Type", "Tipo")) { item in Text(item.kind.rawValue) }.width(75)
+                    TableColumn(tr("Type", "Tipo")) { item in
+                        Text(item.kind == .formula ? tr("Formula", "Fórmula") : "Cask")
+                    }.width(75)
                     TableColumn(tr("Installed", "Instalado"), value: \.installed)
                     TableColumn(tr("Catalog", "Catálogo"), value: \.latest)
                     TableColumn(tr("Status", "Estado")) { item in
                         if item.pinned { Label(tr("Pinned", "Fijado"), systemImage: "pin") }
                         else if item.outdated { Label(tr("Update", "Actualizar"), systemImage: "arrow.down.circle").foregroundStyle(.tint) }
+                    }
+                }.overlay {
+                    if packages.isEmpty && !session.busy {
+                        ContentUnavailableView(session.page == .discover ? tr("Search Homebrew", "Buscar en Homebrew") :
+                            tr("No matching packages", "No hay paquetes coincidentes"), systemImage: "shippingbox")
                     }
                 }
                 if let first = chosen.first {
@@ -102,12 +94,13 @@ struct BrewPanel: View {
                                     Button(first.pinned ? tr("Unpin…", "Desfijar…") : tr("Pin…", "Fijar…")) {
                                         session.plan(first.pinned ? .unpin : .pin, [first.name], first.kind)
                                     }
-                                    Button(tr("Uninstall…", "Desinstalar…")) { session.plan(.uninstall, [first.name], first.kind) }.disabled(first.pinned)
+                                    Button(tr("Uninstall…", "Desinstalar…")) { session.plan(.uninstall, [first.name], first.kind) }
+                                        .disabled(first.pinned || !first.users(in: session.brew.packages).isEmpty)
                                 }
-                                Button(tr("Upgrade…", "Actualizar…")) { session.plan(.upgrade, chosen.map(\.name), first.kind) }
-                                    .buttonStyle(.borderedProminent).disabled(chosen.contains { $0.pinned || !$0.outdated })
+                                Button(tr("Upgrade…", "Actualizar…")) { session.prepareUpgrades(chosen) }
+                                    .buttonStyle(.borderedProminent).disabled(!chosen.allSatisfy(\.canUpgrade))
                             }
-                        }.disabled(chosen.contains { $0.kind != first.kind })
+                        }.disabled(session.page == .discover && chosen.contains { $0.kind != first.kind })
                     }.lineLimit(3).textSelection(.enabled).padding()
                 }
             }

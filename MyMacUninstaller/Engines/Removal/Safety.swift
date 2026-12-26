@@ -47,6 +47,7 @@ struct Rules: Decodable, Sendable {
         let prefix: String
         let protect: String
         let guide: String
+        let appOnly: [String: String]?
     }
     let version: Int
     let reviewed: String
@@ -64,19 +65,24 @@ struct SafetyEngine: Sendable {
 
     func policy(_ app: InstalledApp) -> String? {
         if ignored.contains(app.bundle) { return tr("Excluded", "Excluida") }
-        if app.team.isEmpty || !scope.permits(app.url, bundle: app.bundle, directory: true) {
+        if !scope.permits(app.url, bundle: app.bundle, directory: true) {
             return tr("Protected location or identity", "Ubicación o identidad protegida")
         }
-        if let rule = rules.match(app.bundle) {
+        if app.team.isEmpty {
+            return tr("Cannot verify the signing team. Use the original installer or contact the developer.",
+                      "No se puede verificar el equipo de firma. Usa el instalador original o consulta al fabricante.")
+        }
+        if let rule = rules.match(app.bundle), rule.appOnly?[app.bundle] != app.team {
             return tr("Use vendor instructions: ", "Sigue las instrucciones del fabricante: ") + rule.protect
         }
         if !app.components.isEmpty {
-            return tr("Check components: ", "Revisa los componentes: ") + app.components.joined(separator: ", ")
+            return tr("Use the vendor uninstaller for these components: ", "Usa el desinstalador del fabricante para estos componentes: ") +
+                app.components.joined(separator: ", ")
         }
         return nil
     }
 
-    private static func size(_ url: URL) -> Int64? {
+    static func size(_ url: URL) -> Int64? {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileAllocatedSizeKey, .fileSizeKey]
         guard let info = try? url.resourceValues(forKeys: keys), info.isSymbolicLink != true else { return nil }
         if info.isRegularFile == true { return Int64(info.fileAllocatedSize ?? info.fileSize ?? 0) }
@@ -127,7 +133,7 @@ struct SafetyEngine: Sendable {
             }
             let preferences = scope.preferences(for: id)
             if fm.fileExists(atPath: preferences.path) {
-                let optional = unique && blockers.isEmpty
+                let optional = unique && blockers.isEmpty && rules.match(id) == nil
                 add(preferences, optional ? .optional : .protected,
                     optional ? tr("Resets settings on reinstall", "Restablece los ajustes al reinstalar") : protectedReason)
             }

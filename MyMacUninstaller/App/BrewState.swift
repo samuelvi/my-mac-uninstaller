@@ -11,7 +11,12 @@ import Observation
 
     var packages: [PackageInfo] { inventory ?? [] }
     var updates: [PackageInfo] { packages.filter(\.outdated) }
-    var enabled: Bool { UserDefaults.standard.bool(forKey: "brewEnabled") }
+    var enabled = UserDefaults.standard.bool(forKey: "brewEnabled") {
+        didSet { UserDefaults.standard.set(enabled, forKey: "brewEnabled") }
+    }
+    var upgradeResults: [UpgradeBatch.Result] = []
+    var progress: String?
+    private(set) var updatesChecked = false
     private var lastScanKey: String { "lastScan-" + prefix.rawValue }
 
     var scanDue: Bool {
@@ -23,6 +28,7 @@ import Observation
 
     func clear() {
         inventory = nil
+        updatesChecked = false
         services = []
         taps = []
         results = []
@@ -34,10 +40,27 @@ import Observation
         let client = prefix.client
         clear()
         inventory = try await Task.detached { try client.inventory(checkUpdates: checkUpdates) }.value
+        updatesChecked = checkUpdates
     }
 
-    func scan() async throws -> Report {
-        try await load(checkUpdates: true)
+    func upgrade(_ batch: UpgradeBatch) async throws {
+        guard enabled, prefix == batch.prefix else { throw UpgradeBatch.changed }
+        let client = prefix.client
+        defer { progress = nil }
+        upgradeResults = await Task.detached { [weak self] in
+            await client.applyUpgrades(batch) { [weak self] index, kind in
+                await self?.showProgress(index + 1, total: batch.groups.count, kind: kind)
+            }
+        }.value
+    }
+
+    private func showProgress(_ index: Int, total: Int, kind: Kind) {
+        let label = kind == .formula ? tr("Packages", "Paquetes") : tr("Apps and casks", "Apps y casks")
+        progress = "\(label) · \(index)/\(total)"
+    }
+
+    func scan(refresh: Bool = true) async throws -> Report {
+        if refresh || !updatesChecked { try await load(checkUpdates: true) }
         let client = prefix.client
         let snapshot = packages
         let cisa = UserDefaults.standard.bool(forKey: "cisa")

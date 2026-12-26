@@ -17,7 +17,8 @@ struct SecurityPanel: View {
                 Spacer()
                 if session.page == .patches && !alerts.isEmpty {
                     Button(tr("Review matching upgrades…", "Revisar actualizaciones coincidentes…")) {
-                        session.plan(.upgrade, Set(alerts.compactMap { $0.package?.name }).sorted())
+                        let ids = Set(alerts.compactMap { $0.package?.id })
+                        session.prepareUpgrades(session.brew.packages.filter { ids.contains($0.id) })
                     }
                 }
                 Button(tr("Scan now", "Analizar ahora")) { session.brewQuery(.alerts) }
@@ -97,7 +98,7 @@ struct SecurityPanel: View {
                 if let ghsa = issue.ghsa, let url = URL(string: "https://github.com/advisories/" + ghsa) { Link("GitHub", destination: url) }
                 Spacer()
                 if item.fixMatches, let package = item.package {
-                    Button(tr("Review upgrade…", "Revisar actualización…")) { session.plan(.upgrade, [package.name]) }
+                    Button(tr("Review upgrade…", "Revisar actualización…")) { session.prepareUpgrades([package]) }
                 } else { Text(tr("Review advisory", "Consulta el aviso")).foregroundStyle(.secondary) }
             }
         }.padding(.vertical, 10)

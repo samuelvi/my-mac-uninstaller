@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import UninstallerCore
 
-private struct Fixture {
+struct Fixture {
     let root: URL
     let app: InstalledApp
     let engine: SafetyEngine

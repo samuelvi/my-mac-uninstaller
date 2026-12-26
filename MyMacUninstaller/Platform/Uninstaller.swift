@@ -4,8 +4,9 @@ import AppKit
 enum Uninstaller {
     struct Inventory: Sendable {
         let apps: [InstalledApp]
-        let protectedIDs: Set<String>
+        let protection: [String: String]
         let remnants: [URL]
+        let rules: Rules
     }
 
     static var recovery: Recovery {
@@ -27,11 +28,13 @@ enum Uninstaller {
     static func inventory(ignored: Set<String>) throws -> Inventory {
         let safety = try engine(ignored)
         let apps = Scanner.inventory()
-        return Inventory(apps: apps, protectedIDs: Set(apps.filter { safety.policy($0) != nil }.map(\.id)),
-                         remnants: safety.leftovers(inventory: apps))
+        var protection: [String: String] = [:]
+        for app in apps { protection[app.id] = safety.policy(app) }
+        return Inventory(apps: apps, protection: protection, remnants: safety.leftovers(inventory: apps), rules: safety.rules)
     }
 
-    static func inspect(_ app: InstalledApp, ignored: Set<String>, allowBrew: Bool) throws -> Review {
+    static func inspect(_ app: InstalledApp, ignored: Set<String>, allowBrew: Bool,
+                        snapshot: Inventory? = nil, packages: [PackageInfo]? = nil, cachedPrefix: Brew? = nil) throws -> Review {
         let safety = try engine(ignored)
         var reasons = [String]()
         guard let fresh = Scanner.read(app.url, verify: true), fresh == app else {
@@ -43,7 +46,10 @@ enum Uninstaller {
         }
         for prefix in installations where allowBrew {
             do {
-                for package in try prefix.client.inventory() where package.apps.contains(where: {
+                let installed: [PackageInfo]
+                if prefix == cachedPrefix, let packages { installed = packages }
+                else { installed = try prefix.client.inventory() }
+                for package in installed where package.apps.contains(where: {
                     $0.caseInsensitiveCompare(app.url.lastPathComponent) == .orderedSame
                 }) { reasons.append("Homebrew · \(prefix.rawValue) · \(package.name)") }
             } catch { reasons.append("Homebrew: " + error.localizedDescription) }
@@ -63,7 +69,27 @@ enum Uninstaller {
                 reasons.append(tr("Cannot verify: ", "No se puede comprobar: ") + path)
             }
         }
-        return safety.review(app, inventory: Scanner.inventory(), running: Scanner.running(app), extra: reasons)
+        return safety.review(app, inventory: snapshot?.apps ?? Scanner.inventory(), running: Scanner.running(app), extra: reasons)
+    }
+
+    static func verifyCask(_ app: InstalledApp, package: PackageInfo, prefix: Brew, ignored: Set<String>) throws {
+        let safety = try engine(ignored)
+        guard let fresh = Scanner.read(app.url, verify: true), fresh == app, safety.policy(fresh) == nil,
+              !Scanner.running(fresh), !package.pinned, (try Stamp.read(app.url)).directory else {
+            throw Problem(tr("App changed, protected or still open. Refresh and review.", "App modificada, protegida o abierta. Actualiza y revisa."))
+        }
+        for installation in Brew.detected {
+            let owners = try installation.client.inventory().filter {
+                $0.apps.contains { $0.caseInsensitiveCompare(app.url.lastPathComponent) == .orderedSame }
+            }
+            let matches = owners.count == 1 && owners.first?.id == package.id &&
+                owners.first?.installed == package.installed && owners.first?.apps == package.apps &&
+                owners.first?.source == package.source && owners.first?.pinned == false
+            guard installation == prefix ? matches : owners.isEmpty else {
+                throw Problem(tr("Ambiguous Homebrew ownership", "No se puede confirmar qué instalación de Homebrew gestiona la app"))
+            }
+        }
+        try prefix.client.verifyOwner(package, app: fresh)
     }
 
     static func remove(_ review: Review, selected: Set<String>, ignored: Set<String>, allowBrew: Bool) throws {

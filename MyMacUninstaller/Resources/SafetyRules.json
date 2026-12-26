@@ -4,9 +4,9 @@
   "entries": [
     {"prefix":"com.microsoft","protect":"Office, OneDrive, identity","guide":"https://support.microsoft.com/"},
     {"prefix":"com.adobe","protect":"Creative Cloud","guide":"https://helpx.adobe.com/"},
-    {"prefix":"com.google","protect":"Chrome, Drive, profiles","guide":"https://support.google.com/"},
-    {"prefix":"org.mozilla","protect":"Firefox profiles","guide":"https://support.mozilla.org/"},
-    {"prefix":"com.spotify","protect":"Spotify offline","guide":"https://support.spotify.com/"},
+    {"prefix":"com.google","protect":"Chrome, Drive","guide":"https://support.google.com/","appOnly":{"com.google.Chrome":"EQHXZ8M8AV"}},
+    {"prefix":"org.mozilla","protect":"Firefox","guide":"https://support.mozilla.org/","appOnly":{"org.mozilla.firefox":"43AQ936H96"}},
+    {"prefix":"com.spotify","protect":"Spotify","guide":"https://support.spotify.com/","appOnly":{"com.spotify.client":"2FNC3A47ZF"}},
     {"prefix":"com.docker","protect":"Docker volumes","guide":"https://docs.docker.com/desktop/uninstall/"},
     {"prefix":"com.jetbrains","protect":"JetBrains Toolbox","guide":"https://www.jetbrains.com/help/"},
     {"prefix":"com.valvesoftware","protect":"Steam games","guide":"https://help.steampowered.com/"},

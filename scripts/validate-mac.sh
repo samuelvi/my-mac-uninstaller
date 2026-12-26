@@ -17,7 +17,13 @@ echo "MyMacUninstaller $version ($build)"
 swift test
 args=(-project MyMacUninstaller.xcodeproj -scheme MyMacUninstaller -destination 'platform=macOS,arch=arm64' -derivedDataPath "$PWD/build/Derived")
 args+=("CURRENT_PROJECT_VERSION=$build")
-xcodebuild "${args[@]}" -configuration Debug test
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+    results="$PWD/build/UITests.xcresult"
+    xcodebuild "${args[@]}" -configuration Debug -resultBundlePath "$results" test
+    xcrun xcresulttool export attachments --path "$results" --output-path "$PWD/build/screenshots"
+else
+    xcodebuild "${args[@]}" -configuration Debug test
+fi
 xcodebuild "${args[@]}" -configuration Release build
 app="$PWD/build/Derived/Build/Products/Release/MyMacUninstaller.app"
 plist="$app/Contents/Info.plist"

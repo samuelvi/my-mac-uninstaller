@@ -38,7 +38,7 @@ private struct MenuActions: View {
     let session: Session
     @Environment(\.openWindow) private var openWindow
     var body: some View {
-        ForEach([SectionID.overview, .updates, .alerts]) { page in
+        ForEach([SectionID.apps, .updates, .alerts]) { page in
             Button(page.info.0) {
                 session.page = page
                 openWindow(id: "main")

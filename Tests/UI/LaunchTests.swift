@@ -1,6 +1,13 @@
 import XCTest
 
 final class LaunchTests: XCTestCase {
+    @MainActor private func capture(_ window: XCUIElement, name: String) {
+        let image = XCTAttachment(data: window.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        image.name = name
+        image.lifetime = .keepAlways
+        add(image)
+    }
+
     @MainActor func testLaunchDefaultsToSimulation() {
         let app = XCUIApplication()
         app.launchArguments = ["-brewEnabled", "NO", "-days", "0", "-AppleLanguages", "(en)"]
@@ -11,6 +18,16 @@ final class LaunchTests: XCTestCase {
         let active = NSPredicate(format: "enabled == true")
         let loaded = XCTNSPredicateExpectation(predicate: active, object: settings)
         XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 60), .completed)
+        let search = app.descendants(matching: .any)["appSearch"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        let list = app.descendants(matching: .any)["applicationList"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        let window = app.windows.firstMatch
+        XCTAssertGreaterThan(list.frame.height, window.frame.height * 0.55, "The list should fill the window")
+        capture(window, name: "Applications")
+        app.descendants(matching: .any)["updates"].click()
+        XCTAssertFalse(app.buttons["upgradeAll"].exists, "Homebrew was not authorized")
+        capture(window, name: "Updates")
         settings.click()
         let change = app.descendants(matching: .any)["live"]
         XCTAssertTrue(change.waitForExistence(timeout: 5))

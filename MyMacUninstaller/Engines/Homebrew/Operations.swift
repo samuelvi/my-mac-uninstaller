@@ -66,9 +66,20 @@ extension BrewClient {
 
     func plan(_ change: Change, _ names: [String], kind: Kind) throws -> BrewPlan {
         let prior = try inventory()
-        let args = try change.arguments(names, kind: kind, inventory: prior)
+        return try plan(change, names, kind: kind, prior: prior)
+    }
+
+    func plan(_ change: Change, _ names: [String], kind: Kind, prior: [PackageInfo]) throws -> BrewPlan {
+        var args = try change.arguments(names, kind: kind, inventory: prior)
         let help = try run(["help", args[0]]).checked()
         let options = String(decoding: help, as: UTF8.self)
+        if change == .upgrade, kind == .cask,
+           prior.contains(where: { $0.kind == .cask && names.contains($0.name) && $0.autoUpdates }) {
+            guard options.contains("--greedy-auto-updates") else {
+                throw Problem(tr("Update self-managed apps separately.", "Actualiza por separado las apps con actualizador propio."))
+            }
+            args.insert("--greedy-auto-updates", at: 2)
+        }
         var description = tr("No dry run available. Check the command.", "Sin simulación. Revisa el comando.")
         if change == .uninstall && kind == .formula {
             for name in names {
@@ -94,6 +105,24 @@ extension BrewClient {
         let result = try run(proposal.arguments)
         _ = try result.checked()
         return result.text + "\n" + result.error
+    }
+
+    func verifyOwner(_ package: PackageInfo, app: InstalledApp) throws {
+        guard package.kind == .cask, package.apps.count == 1, Brew.valid(package.name),
+              package.apps[0].caseInsensitiveCompare(app.url.lastPathComponent) == .orderedSame else {
+            throw Problem(tr("Review all installed apps for this cask.", "Revisa todas las apps que incluye este cask."))
+        }
+        let output = try run(["list", "--cask", package.name]).checked()
+        let paths = String(decoding: output, as: UTF8.self).split(whereSeparator: \.isNewline)
+        let matches = paths.contains { line in
+            let path = (String(line) as NSString).expandingTildeInPath
+            guard path != app.id else { return true }
+            guard path.hasPrefix(app.id + " ("), path.hasSuffix(")") else { return false }
+            return !path.dropFirst(app.id.count).contains("/")
+        }
+        guard matches else {
+            throw Problem(tr("Homebrew could not verify this app path.", "Homebrew no pudo verificar la ruta de esta app."))
+        }
     }
 }
 
