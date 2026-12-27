@@ -41,7 +41,10 @@ struct Catalog: Sendable {
             } else {
                 origin = ownershipKnown ? .local : .unchecked
             }
-            return AppEntry(app: app, origin: origin, protection: protection[app.id])
+            let warning: String?
+            if case .homebrew = origin { warning = nil }
+            else { warning = SafetyEngine.componentWarning(app) }
+            return AppEntry(app: app, origin: origin, protection: protection[app.id] ?? warning)
         }
         dependencies = packages.filter(\.dependencyOnly)
         self.packages = packages.filter {

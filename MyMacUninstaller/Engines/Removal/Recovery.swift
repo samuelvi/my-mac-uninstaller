@@ -15,9 +15,27 @@ struct Recovery: Sendable {
     func execute(_ review: Review, selected: Set<String>, current: Review,
                  validate: () throws -> Void, move: (URL) throws -> URL) throws -> Receipt {
         let choices = try review.confirmedItems(selected, current: current)
+        guard scope.permitsApp(review.app.url, bundle: review.app.bundle) else { throw Problem(review.app.id) }
+        return try moveToTrash(RemovedApp(review.app), choices: choices, validate: validate, move: move)
+    }
+
+    func clean(_ review: Cleanup, selected: Set<String>, current: Cleanup,
+               validate: () throws -> Void, move: (URL) throws -> URL) throws -> Receipt {
+        let choices = try review.confirmedItems(selected, current: current)
+        for item in choices {
+            guard let stamp = item.stamp,
+                  scope.permitsResidue(item.url, bundle: review.app.bundle, directory: stamp.directory) else {
+                throw Problem(item.id)
+            }
+        }
+        return try moveToTrash(review.app, choices: choices, validate: validate, move: move)
+    }
+
+    private func moveToTrash(_ app: RemovedApp, choices: [Candidate],
+                             validate: () throws -> Void, move: (URL) throws -> URL) throws -> Receipt {
         let entries = try choices.map { item -> Receipt.Entry in
             guard let stamp = item.stamp,
-                  scope.permits(item.url, bundle: review.app.bundle, directory: stamp.directory) else {
+                  scope.permits(item.url, bundle: app.bundle, directory: stamp.directory) else {
                 throw Problem(item.id)
             }
             try stamp.verify(item.url)
@@ -26,8 +44,8 @@ struct Recovery: Sendable {
             return entry
         }
         try validate()
-        var record = Receipt(id: UUID(), date: Date(), name: review.app.name, version: review.app.version,
-                             bundle: review.app.bundle, bytes: choices.compactMap(\.size).reduce(0,+), entries: entries)
+        var record = Receipt(id: UUID(), date: Date(), name: app.name, version: app.version,
+                             bundle: app.bundle, bytes: choices.compactMap(\.size).reduce(0,+), entries: entries)
         try journal.save(record)
         do {
             for index in entries.indices {

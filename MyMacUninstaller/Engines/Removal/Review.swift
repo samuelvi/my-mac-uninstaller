@@ -10,7 +10,23 @@ struct InstalledApp: Identifiable, Hashable, Sendable {
     let store: Bool
     let groups: [String]
     let components: [String]
+    var updateFeed: URL?
     var id: String { url.path }
+}
+
+struct RemovedApp: Codable, Hashable, Identifiable, Sendable {
+    let name: String
+    let version: String
+    let bundle: String
+    let path: String
+    var id: String { bundle.lowercased() }
+
+    init(_ app: InstalledApp) {
+        name = app.name
+        version = app.version
+        bundle = app.bundle
+        path = app.id
+    }
 }
 
 enum Safety: Sendable {

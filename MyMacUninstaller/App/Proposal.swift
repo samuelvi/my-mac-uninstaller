@@ -2,31 +2,40 @@ import Foundation
 
 enum Proposal: Identifiable, Sendable {
     case remove(Review, Set<String>)
+    case vendor(InstalledApp, VendorTool)
+    case cleanup(Cleanup, Set<String>)
     case restore(Receipt, String?)
     case brew(BrewPlan)
     case cask(InstalledApp, PackageInfo, BrewPlan)
     case upgrades(UpgradeBatch)
+    case macUpdate(InstalledApp)
 
     var id: String { title }
     var title: String {
         switch self {
         case .remove(let review, _): tr("Move to Trash: ", "Mover a la Papelera: ") + review.app.name
+        case .vendor(let app, _): tr("Vendor uninstall: ", "Desinstalación del fabricante: ") + app.name
+        case .cleanup(let review, _): tr("Clean leftovers: ", "Limpiar residuos: ") + review.app.name
         case .restore(let receipt, _): tr("Restore: ", "Restaurar: ") + receipt.name
         case .brew(let plan): plan.change.title + (plan.names.isEmpty ? "" : ": " + plan.names.joined(separator: ", "))
         case .cask(let app, _, _): tr("Uninstall: ", "Desinstalar: ") + app.name
         case .upgrades(let batch): tr("Update", "Actualizar") + " · \(batch.targets.count)"
+        case .macUpdate(let app): tr("Update: ", "Actualizar: ") + app.name
         }
     }
 
     var detail: String {
         switch self {
-        case .remove(_, let paths): paths.sorted().joined(separator: "\n")
+        case .remove(_, let paths), .cleanup(_, let paths): paths.sorted().joined(separator: "\n")
+        case .vendor(let app, let tool):
+            "\(tool.target(app).path)\nTeam ID: \(app.team)\n\n\(tool.instructions)"
         case .restore(let record, let path):
             record.restorePaths(only: path).joined(separator: "\n")
         case .brew(let plan): plan.previousVersions
         case .cask(let app, let package, _): "\(app.id)\nHomebrew · \(package.name) \(package.installed)"
         case .upgrades(let batch):
             batch.targets.map { "\($0.name)   \($0.installed) → \($0.latest)" }.joined(separator: "\n")
+        case .macUpdate(let app): "\(app.id)\n\(app.version) · \(app.updateFeed?.host ?? "Sparkle")"
         }
     }
 
@@ -41,8 +50,10 @@ enum Proposal: Identifiable, Sendable {
     var action: String {
         switch self {
         case .remove, .cask: Change.uninstall.title
+        case .vendor: tr("Open", "Abrir")
+        case .cleanup: tr("Move to Trash", "Mover a la Papelera")
         case .restore: tr("Restore", "Restaurar")
-        case .upgrades: Change.upgrade.title
+        case .upgrades, .macUpdate: Change.upgrade.title
         case .brew(let plan): plan.change.title
         }
     }
@@ -51,6 +62,9 @@ enum Proposal: Identifiable, Sendable {
         switch self {
         case .remove(let review, let selected):
             try Uninstaller.remove(review, selected: selected, ignored: ignored, allowBrew: allowedBrew != nil)
+        case .cleanup(let review, let selected):
+            try Uninstaller.clean(review, selected: selected, ignored: ignored)
+        case .vendor, .macUpdate: throw Problem("Requires an interactive session")
         case .restore(let receipt, let path):
             try Uninstaller.restore(receipt, only: path)
         case .brew(let plan):

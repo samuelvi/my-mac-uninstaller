@@ -26,8 +26,13 @@ struct RemovalScope: Sendable {
         guard Self.permitsBundle(bundle), url.isFileURL, url.path == url.standardizedFileURL.path else {
             return false
         }
-        if !directory { return url.path == preferences(for: bundle).path }
-        return url.pathExtension.lowercased() == "app" &&
+        if permitsResidue(url, bundle: bundle, directory: directory) { return true }
+        return directory && permitsApp(url, bundle: bundle)
+    }
+
+    func permitsApp(_ url: URL, bundle: String) -> Bool {
+        Self.permitsBundle(bundle) && url.isFileURL && url.path == url.standardizedFileURL.path &&
+            url.pathExtension.lowercased() == "app" &&
             roots.contains { url.path.hasPrefix($0.path + "/") } &&
             !url.deletingLastPathComponent().pathComponents.contains { $0.lowercased().hasSuffix(".app") }
     }

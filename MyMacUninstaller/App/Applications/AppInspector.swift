@@ -10,6 +10,7 @@ struct AppInspector: View {
     @State private var running = false
     @State private var confirmQuit = false
     @State private var size: Int64?
+    @State private var vendor: VendorTool?
     private var app: InstalledApp { entry.app }
     private var ignored: Bool { session.ignored.contains(app.bundle) }
     private var supportURL: URL? {
@@ -48,6 +49,11 @@ struct AppInspector: View {
                     Divider()
                     if loading {
                         ProgressView(tr("Checking app…", "Comprobando aplicación…")).controlSize(.small)
+                    } else if let vendor {
+                        Label(tr("Vendor uninstaller", "Desinstalador del fabricante"), systemImage: "app.badge.checkmark")
+                            .font(.headline)
+                        Text(vendor.instructions)
+                        Text(vendor.target(app).path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                     } else if let reason = entry.protection ?? issue {
                         Label(tr("Protected", "Protegida"), systemImage: "lock.fill").font(.headline)
                         Text(reason).foregroundStyle(.secondary)
@@ -68,6 +74,11 @@ struct AppInspector: View {
                     if running {
                         Text(tr("Quit the app and check it again before uninstalling.", "Cierra la app y vuelve a comprobarla antes de desinstalar."))
                     }
+                    if ready {
+                        Text(tr("After removal, review any remaining settings and local data separately.",
+                                "Tras desinstalar, podrás revisar por separado los ajustes y datos locales restantes."))
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                     DisclosureGroup(tr("Technical details", "Detalles técnicos")) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(app.bundle)
@@ -86,12 +97,22 @@ struct AppInspector: View {
                 Spacer()
                 if ignored {
                     Button(tr("Remove exclusion", "Quitar exclusión")) { session.exclude(app.bundle) }
+                } else if let vendor {
+                    Button(vendor == .docktopus ? tr("Uninstall in Docktopus…", "Desinstalar en Docktopus…") :
+                            tr("Open uninstaller…", "Abrir desinstalador…")) {
+                        session.proposal = .vendor(app, vendor)
+                    }.buttonStyle(.borderedProminent).controlSize(.large)
                 } else if running && app.bundle != Bundle.main.bundleIdentifier {
                     Button(tr("Ask to quit…", "Solicitar cierre…")) { confirmQuit = true }
                 } else if case .homebrew(_, let package) = entry.origin, package.pinned {
                     Button(tr("Unpin version…", "Desfijar versión…")) { session.plan(.unpin, [package.name], .cask) }
                 } else if let supportURL, !ready && !loading {
                     Link(tr("Uninstall guide", "Guía de desinstalación"), destination: supportURL)
+                } else if !loading, !ready, entry.origin == .local, !app.team.isEmpty,
+                          RemovalScope.permitsBundle(app.bundle), !app.components.isEmpty || review?.blockers.isEmpty == false {
+                    Button(tr("Open app and review later…", "Abrir app y revisar después…")) {
+                        session.proposal = .vendor(app, .manual)
+                    }
                 } else {
                     Button { uninstall() } label: {
                         Label(tr("Uninstall…", "Desinstalar…"), systemImage: "trash")
@@ -158,8 +179,17 @@ struct AppInspector: View {
         selected = []
         size = nil
         running = false
+        vendor = nil
         defer { if !Task.isCancelled { loading = false } }
         let app = self.app
+        if !self.ignored, !entry.managed, entry.origin != .ambiguous {
+            let tool = await Task.detached { Scanner.vendorTool(for: app) }.value
+            guard !Task.isCancelled else { return }
+            if let tool, entry.origin == .local || session.brew.enabled || tool == .docktopus {
+                vendor = tool
+                return
+            }
+        }
         guard entry.protection == nil else { return }
         switch entry.origin {
         case .ambiguous:

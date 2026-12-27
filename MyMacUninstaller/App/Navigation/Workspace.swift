@@ -10,18 +10,23 @@ struct Workspace: View {
     @Environment(\.modelContext) private var context
     @State private var more = false
     private let timer = Timer.publish(every: 3600, on: .main, in: .common).autoconnect()
-    private let tools: [SectionID] = [.history, .remnants, .alerts, .patches, .coverage, .discover, .taps]
+    private let tools: [SectionID] = [.discover, .taps, .alerts, .patches, .coverage]
 
     var body: some View {
         NavigationSplitView {
             List(selection: Binding<SectionID?>(get: { session.page }, set: { if let page = $0 { session.page = page } })) {
-                navigation([.apps, .updates])
-                Section("Homebrew") { navigation([.installed, .services, .dependencies]) }
-                DisclosureGroup(isExpanded: $more) {
-                    navigation(tools)
-                } label: {
-                    Label(tr("More options", "Más opciones"), systemImage: "ellipsis.circle")
+                Section(tr("Mac apps", "Apps de Mac")) {
+                    navigation([.apps, .macUpdates, .remnants])
                 }
+                Section("Homebrew") {
+                    navigation([.installed, .updates, .services, .dependencies])
+                    DisclosureGroup(isExpanded: $more) {
+                        navigation(tools)
+                    } label: {
+                        Label(tr("More options", "Más opciones"), systemImage: "ellipsis.circle")
+                    }
+                }
+                Section(tr("General", "General")) { navigation([.history]) }
             }
             .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 186, ideal: 214, max: 265)
@@ -40,7 +45,7 @@ struct Workspace: View {
         } detail: {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .navigationTitle(session.page == .apps ? tr("Uninstall apps", "Desinstalar aplicaciones") : session.page.info.0)
+                .navigationTitle(session.page == .apps ? tr("Installed apps", "Aplicaciones instaladas") : session.page.info.0)
                 .toolbar {
                     if session.busy { ProgressView().controlSize(.small) }
                     Button { session.refresh() } label: {
@@ -77,7 +82,8 @@ struct Workspace: View {
         ForEach(pages) { page in
             Label(page.info.0, systemImage: page.info.1)
                 .tag(page).accessibilityIdentifier(page.rawValue)
-                .badge(page == .updates ? session.brew.updates.filter(\.canUpgrade).count : 0)
+                .badge(page == .updates ? session.brew.updates.filter(\.canUpgrade).count :
+                       page == .macUpdates ? session.macResults.values.filter(\.available).count : 0)
         }
     }
 
@@ -86,6 +92,7 @@ struct Workspace: View {
         case .settings: Preferences(session: session)
         case .history: Activity(session: session)
         case .apps: Applications(session: session)
+        case .macUpdates: MacUpdates(session: session)
         case .remnants: Remnants(session: session)
         default:
             if !session.brew.enabled || !session.brew.prefix.available {

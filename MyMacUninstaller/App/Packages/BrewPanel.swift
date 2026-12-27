@@ -43,8 +43,8 @@ struct BrewPanel: View {
                         Button(tr("Search", "Buscar")) { session.brewQuery(.discover, session.query) }
                     }.padding(.horizontal)
                 } else {
-                    Text(tr("Direct installs. Find graphical apps under Uninstall and libraries under Dependencies.",
-                            "Instalaciones directas. Las apps gráficas están en Desinstalar y las bibliotecas en Dependencias."))
+                    Text(tr("Direct installs. Find graphical apps under Mac apps and libraries under Dependencies.",
+                            "Instalaciones directas. Las apps gráficas están en Apps de Mac y las bibliotecas en Dependencias."))
                         .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
                     TextField(tr("Filter packages", "Filtrar paquetes"), text: $session.query).padding(.horizontal)
                 }

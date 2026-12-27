@@ -25,9 +25,14 @@ final class LaunchTests: XCTestCase {
         let window = app.windows.firstMatch
         XCTAssertGreaterThan(list.frame.height, window.frame.height * 0.55, "The list should fill the window")
         capture(window, name: "Applications")
+        app.descendants(matching: .any)["macUpdates"].click()
+        XCTAssertTrue(app.buttons["checkMacUpdates"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["enableHomebrew"].exists)
+        capture(window, name: "MacUpdates")
         app.descendants(matching: .any)["updates"].click()
+        XCTAssertFalse(app.buttons["checkMacUpdates"].exists)
         XCTAssertFalse(app.buttons["upgradeAll"].exists, "Homebrew was not authorized")
-        capture(window, name: "Updates")
+        capture(window, name: "HomebrewUpdates")
         settings.click()
         let change = app.descendants(matching: .any)["live"]
         XCTAssertTrue(change.waitForExistence(timeout: 5))

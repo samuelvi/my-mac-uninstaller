@@ -63,9 +63,9 @@ struct SafetyEngine: Sendable {
     let rules: Rules
     let ignored: Set<String>
 
-    func policy(_ app: InstalledApp) -> String? {
+    func policy(_ app: InstalledApp, managed: Bool = false) -> String? {
         if ignored.contains(app.bundle) { return tr("Excluded", "Excluida") }
-        if !scope.permits(app.url, bundle: app.bundle, directory: true) {
+        if !scope.permitsApp(app.url, bundle: app.bundle) {
             return tr("Protected location or identity", "Ubicación o identidad protegida")
         }
         if app.team.isEmpty {
@@ -75,11 +75,13 @@ struct SafetyEngine: Sendable {
         if let rule = rules.match(app.bundle), rule.appOnly?[app.bundle] != app.team {
             return tr("Use vendor instructions: ", "Sigue las instrucciones del fabricante: ") + rule.protect
         }
-        if !app.components.isEmpty {
-            return tr("Use the vendor uninstaller for these components: ", "Usa el desinstalador del fabricante para estos componentes: ") +
-                app.components.joined(separator: ", ")
-        }
-        return nil
+        return managed ? nil : Self.componentWarning(app)
+    }
+
+    static func componentWarning(_ app: InstalledApp) -> String? {
+        guard !app.components.isEmpty else { return nil }
+        return tr("Use the vendor uninstaller for these components: ", "Usa el desinstalador del fabricante para estos componentes: ") +
+            app.components.joined(separator: ", ")
     }
 
     static func size(_ url: URL) -> Int64? {

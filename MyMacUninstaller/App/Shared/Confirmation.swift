@@ -7,8 +7,12 @@ struct Confirmation: View {
 
     private var warning: String {
         switch proposal {
-        case .remove: tr("Only the following items will move to Trash. Keep them there to allow recovery.",
-                         "Solo estos elementos irán a la Papelera. Consérvalos allí para poder restaurarlos.")
+        case .remove, .cleanup: tr("Only the following items will move to Trash. Keep them there to allow recovery.",
+                          "Solo estos elementos irán a la Papelera. Consérvalos allí para poder restaurarlos.")
+        case .vendor: tr("The vendor controls removal. Its changes cannot be undone from History.",
+                         "El fabricante controla la desinstalación. Sus cambios no se pueden deshacer desde Historial.")
+        case .macUpdate: tr("Sparkle will check again and show the vendor’s update. Installing may restart the selected app.",
+                            "Sparkle comprobará de nuevo la versión y mostrará la actualización. Instalarla puede reiniciar la app seleccionada.")
         case .restore: tr("Existing files will not be overwritten.", "No se sobrescribirán archivos existentes.")
         default: tr("Homebrew can change dependencies, run installers or stop services. There is no automatic undo.",
                     "Homebrew puede cambiar dependencias, ejecutar instaladores o detener servicios. No hay recuperación automática.")

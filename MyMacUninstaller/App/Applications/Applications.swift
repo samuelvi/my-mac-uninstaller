@@ -129,12 +129,32 @@ private struct AppRow: View {
 
 struct Remnants: View {
     @Bindable var session: Session
+    private var target: RemovedApp? {
+        session.followUps.first { $0.id == session.reviewID } ?? session.followUps.first
+    }
+
     var body: some View {
         List {
-            Text(tr("Possible leftovers only. Other applications may still use them. Read only.",
-                    "Posibles residuos. Otras aplicaciones podrían utilizarlos. Solo lectura.")).foregroundStyle(.secondary)
+            if let target {
+                HStack {
+                    Picker(tr("Review", "Revisar"), selection: Binding(
+                        get: { target.id }, set: { session.reviewID = $0 }
+                    )) {
+                        ForEach(session.followUps) { app in
+                            Text("\(app.name) · \(app.version)").tag(app.id)
+                        }
+                    }.frame(maxWidth: 350)
+                    Spacer()
+                    Button(tr("Dismiss", "Descartar")) { session.dismissFollowUp(target) }
+                        .help(tr("Forget this review without moving files", "Olvidar esta revisión sin mover archivos"))
+                }
+                CleanupPanel(session: session, target: target).id(target)
+            }
+            Text(tr("Other possible preferences · read only. Other apps may still use them.",
+                    "Otras posibles preferencias · solo lectura. Otras apps podrían usarlas.")).foregroundStyle(.secondary)
             ForEach((session.inventory?.remnants ?? []).filter {
-                session.query.isEmpty || $0.path.localizedCaseInsensitiveContains(session.query)
+                (session.query.isEmpty || $0.path.localizedCaseInsensitiveContains(session.query)) &&
+                    $0.deletingPathExtension().lastPathComponent.lowercased() != target?.id
             }, id: \.self) { url in
                 HStack {
                     Text(url.lastPathComponent)
@@ -142,6 +162,6 @@ struct Remnants: View {
                     Button("Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                 }
             }
-        }.searchable(text: $session.query, prompt: tr("Search", "Buscar"))
+        }.searchable(text: $session.query, prompt: tr("Other preferences", "Otras preferencias"))
     }
 }

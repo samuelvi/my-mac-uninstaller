@@ -25,7 +25,8 @@ import SwiftData
         .commands {
             CommandGroup(after: .appInfo) {
                 Button(tr("Check for Updates…", "Buscar actualizaciones…")) { session.appUpdates.check() }
-                    .disabled(!session.appUpdates.configured || session.appUpdates.checking || session.busy || session.proposal != nil)
+                    .disabled(!session.appUpdates.configured || session.appUpdates.checking || session.busy ||
+                              session.proposal != nil || session.macProgress != nil)
             }
             CommandGroup(after: .toolbar) {
                 Button(tr("Refresh inventory", "Actualizar inventario")) { session.refresh() }
@@ -42,7 +43,7 @@ private struct MenuActions: View {
     let session: Session
     @Environment(\.openWindow) private var openWindow
     var body: some View {
-        ForEach([SectionID.apps, .updates, .alerts]) { page in
+        ForEach([SectionID.apps, .macUpdates, .updates, .alerts]) { page in
             Button(page.info.0) {
                 session.page = page
                 openWindow(id: "main")

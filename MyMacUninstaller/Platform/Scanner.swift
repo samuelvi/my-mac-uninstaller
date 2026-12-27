@@ -31,20 +31,26 @@ enum Scanner {
         let (team, groups, network) = signature(url, verify: verify)
         let contents = url.appendingPathComponent("Contents")
         var components = ["Library/SystemExtensions", "Library/LaunchDaemons", "Library/LaunchAgents",
-                          "Library/PrivilegedHelperTools", "Library/LoginItems", "Library/Extensions",
-                          "Library/LaunchServices", "PlugIns"].filter {
+                          "Library/PrivilegedHelperTools", "Library/Extensions", "Library/LaunchServices"].filter {
             fm.fileExists(atPath: contents.appendingPathComponent($0).path)
+        }
+        let plugins = contents.appendingPathComponent("PlugIns")
+        if fm.fileExists(atPath: plugins.path) {
+            let children = try? fm.contentsOfDirectory(at: plugins, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            if (try? Stamp.read(plugins).directory) != true || children.map(EmbeddedComponents.selfContained) != true {
+                components.append("PlugIns")
+            }
+        }
+        let login = contents.appendingPathComponent("Library/LoginItems")
+        if fm.fileExists(atPath: login.path) {
+            let items = try? fm.contentsOfDirectory(at: login, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            if items?.allSatisfy({ $0.pathExtension == "app" && (try? Stamp.read($0).directory) == true }) != true {
+                components.append("Library/LoginItems")
+            }
         }
         if plist["SMPrivilegedExecutables"] != nil { components.append("SMPrivilegedExecutables") }
         components += network
-        for dir in [url.deletingLastPathComponent(), contents.appendingPathComponent("Resources")] {
-            let siblings = (try? fm.contentsOfDirectory(atPath: dir.path)) ?? []
-            components += siblings.filter {
-                ($0.localizedCaseInsensitiveContains("uninstall") || $0.localizedCaseInsensitiveContains("desinstal")) &&
-                (dir != url.deletingLastPathComponent() || !roots.map(\.path).contains(dir.path) ||
-                 $0.localizedCaseInsensitiveContains(url.deletingPathExtension().lastPathComponent))
-            }
-        }
+        components += uninstallers(for: url).map(\.lastPathComponent)
         let arch = Bundle(url: url)?.executableArchitectures?.compactMap { number -> String? in
             switch number.intValue {
             case 0x0100000c: "arm64"
@@ -55,12 +61,37 @@ enum Scanner {
         return InstalledApp(url: url, name: url.deletingPathExtension().lastPathComponent,
             bundle: id, version: plist["CFBundleShortVersionString"] as? String ?? "—",
             team: team, architecture: arch, store: fm.fileExists(atPath: contents.appendingPathComponent("_MASReceipt/receipt").path),
-            groups: groups.sorted(), components: components.sorted())
+            groups: groups.sorted(), components: components.sorted(), updateFeed: MacUpdateSource.feed(in: plist))
     }
 
-    static func inventory() -> [InstalledApp] {
+    private static func uninstallers(for app: URL) -> [URL] {
+        let parent = app.deletingLastPathComponent()
+        let folders = ["Resources", "Helpers", "MacOS", "Library"].map { app.appendingPathComponent("Contents/" + $0) }
+        return ([parent] + folders).flatMap { folder -> [URL] in
+            let shared = folder.path == parent.path &&
+                parent.lastPathComponent.caseInsensitiveCompare(app.deletingPathExtension().lastPathComponent) != .orderedSame
+            let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            return files.filter {
+                $0.path != app.path && VendorTool.matches($0.lastPathComponent,
+                    appName: app.deletingPathExtension().lastPathComponent, sharedFolder: shared)
+            }
+        }
+    }
+
+    static func vendorTool(for app: InstalledApp) -> VendorTool? {
+        guard !app.team.isEmpty, RemovalScope.permitsBundle(app.bundle),
+              Uninstaller.recovery.scope.permitsApp(app.url, bundle: app.bundle) else { return nil }
+        if app.bundle == "com.ronnystiftel.docktopus" { return .docktopus }
+        let tools = uninstallers(for: app.url).filter {
+            (try? Stamp.read($0).directory) == true && signature($0, verify: true).0 == app.team
+        }
+        guard tools.count == 1, let tool = tools.first else { return nil }
+        return .uninstaller(tool)
+    }
+
+    private static func applicationURLs() -> [URL] {
         let fm = FileManager.default
-        var apps = [InstalledApp]()
+        var urls = [URL]()
         for root in roots {
             guard let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: [.isSymbolicLinkKey],
                                                   options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
@@ -68,15 +99,31 @@ enum Scanner {
                 if enumerator.level >= 3 { enumerator.skipDescendants() }
                 if url.pathExtension.lowercased() == "app" {
                     enumerator.skipDescendants()
-                    if let app = read(url) { apps.append(app) }
+                    urls.append(url)
                 }
             }
         }
-        return apps.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return urls
+    }
+
+    static func inventory() -> [InstalledApp] {
+        applicationURLs().compactMap { read($0) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    static func installed(_ bundle: String) -> Bool {
+        applicationURLs().contains { url in
+            let info = NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist"))
+            return (info?["CFBundleIdentifier"] as? String)?.caseInsensitiveCompare(bundle) == .orderedSame
+        }
     }
 
     static func running(_ app: InstalledApp) -> Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: app.bundle).isEmpty
+        running(bundle: app.bundle, path: app.id)
+    }
+
+    static func running(bundle: String, path: String) -> Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty ||
+            NSWorkspace.shared.runningApplications.contains { $0.bundleURL?.path.hasPrefix(path + "/") == true }
     }
 
     @MainActor static func requestQuit(_ app: InstalledApp) {
@@ -84,6 +131,10 @@ enum Scanner {
         for running in NSRunningApplication.runningApplications(withBundleIdentifier: app.bundle)
             where running.bundleURL?.path == app.id {
             running.terminate()
+        }
+        for helper in NSWorkspace.shared.runningApplications
+            where helper.bundleURL?.path.hasPrefix(app.id + "/Contents/Library/LoginItems/") == true {
+            helper.terminate()
         }
     }
 

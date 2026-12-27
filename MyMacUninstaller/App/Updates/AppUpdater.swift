@@ -35,7 +35,7 @@ import Sparkle
         } catch { message = error.localizedDescription }
     }
 
-    private var idle: Bool { session?.busy == false && session?.proposal == nil }
+    private var idle: Bool { session?.busy == false && session?.proposal == nil && session?.macProgress == nil }
 
     func check(background: Bool = false) {
         guard configured, idle, !checking else { return }
