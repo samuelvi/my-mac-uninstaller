@@ -4,13 +4,11 @@ Aplicación preliminar para Mac con Apple Silicon y macOS 15 o posterior. Manté
 
 ## Instalar y actualizar MyMacUninstaller
 
-Cuando haya una versión estable publicada, inicia sesión en GitHub con acceso al repositorio privado y descarga el [DMG de la última versión](https://github.com/samuelvi/my-mac-uninstaller/releases/latest/download/MyMacUninstaller-arm64.dmg). Abre la imagen, arrastra `MyMacUninstaller.app` a Aplicaciones, expulsa la imagen y abre la copia instalada. Las versiones hasta `0.2.0` necesitan esta primera instalación manual.
+Descarga el [DMG de la última versión estable](https://github.com/samuelvi/my-mac-uninstaller/releases/latest/download/MyMacUninstaller-arm64.dmg). Abre la imagen, arrastra `MyMacUninstaller.app` a Aplicaciones, expulsa la imagen y abre la copia instalada. Si usas `0.3.0` (build 9) o una compilación anterior, instala una vez la nueva versión manualmente.
 
 El DMG no está firmado. La app tiene firma ad hoc, sin notarización de Apple. Gatekeeper puede impedir su apertura. Para verificar una descarga, compara `shasum -a 256 MyMacUninstaller-arm64.dmg` con su entrada en `SHA256SUMS` de la misma [Release](https://github.com/samuelvi/my-mac-uninstaller/releases).
 
-En **Ajustes > MyMacUninstaller**, guarda en el llavero un [token de acceso específico de GitHub](https://github.com/settings/personal-access-tokens/new) limitado a `samuelvi/my-mac-uninstaller`, con **Contents: Read-only**. La sesión del navegador no da acceso a la app. Puedes reemplazar o eliminar el token desde Ajustes.
-
-Usa **MyMacUninstaller > Buscar actualizaciones…** o activa la búsqueda diaria mientras la ventana esté abierta. Sparkle ofrece versiones estables, verifica el catálogo y el ZIP, y solicita confirmación para sustituir la app y reiniciarla. Esta opción es independiente de las actualizaciones de Homebrew. Para reinstalar la misma versión, usa el DMG.
+Las versiones con clave pública consultan GitHub a diario mientras la ventana está abierta. No necesitas cuenta ni token. Desactiva la búsqueda diaria desde **Ajustes > MyMacUninstaller** o usa **MyMacUninstaller > Buscar actualizaciones…** en cualquier momento. Sparkle verifica la firma del catálogo y del ZIP y te pide confirmación antes de instalar. Solo se ofrecen versiones estables. Para reinstalar la misma versión, usa el DMG.
 
 Las compilaciones de prueba siguen disponibles en **Actions > macOS > Artifacts**. Sin clave pública, la búsqueda de actualizaciones queda desactivada. Consulta [configuración y publicación](docs/deliverables/Validacion.md#configurar-sparkle-una-vez).
 

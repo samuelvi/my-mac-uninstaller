@@ -39,7 +39,12 @@ final class LaunchTests: XCTestCase {
         let value = change.value
         let state = (value as? NSNumber)?.stringValue ?? (value as? String)
         XCTAssertEqual(state, "0", "Expected changes to be off: \(change.debugDescription)")
-        XCTAssertTrue(app.buttons["checkAppUpdates"].waitForExistence(timeout: 5))
+        let updates = app.buttons["checkAppUpdates"]
+        XCTAssertTrue(updates.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
+        if updates.isEnabled {
+            XCTAssertTrue(app.descendants(matching: .any)["dailyAppUpdates"].exists)
+        }
         capture(window, name: "Settings")
     }
 }

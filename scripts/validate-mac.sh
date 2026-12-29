@@ -38,12 +38,17 @@ app="$PWD/build/Derived/Build/Products/Release/MyMacUninstaller.app"
 plist="$app/Contents/Info.plist"
 test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
 test "$(plutil -extract CFBundleVersion raw "$plist")" = "$build"
+test "$(plutil -extract SUFeedURL raw "$plist")" = "https://github.com/samuelvi/my-mac-uninstaller/releases/latest/download/appcast.xml"
 if [[ -n "${SPARKLE_PUBLIC_KEY:-}" ]]; then
     test "$(plutil -extract SUPublicEDKey raw "$plist")" = "$SPARKLE_PUBLIC_KEY"
 fi
 for flag in SUVerifyUpdateBeforeExtraction SURequireSignedFeed SURequireFeedBundleIdentifier; do
     test "$(plutil -extract "$flag" raw "$plist")" = true
 done
+for flag in SUAllowsAutomaticUpdates SUEnableAutomaticChecks SUAllowsPackageUpdates; do
+    test "$(plutil -extract "$flag" raw "$plist")" = false
+done
+test "$(plutil -extract SUSignedFeedFailureExpirationInterval raw "$plist")" = 0
 framework="$app/Contents/Frameworks/Sparkle.framework"
 test -x "$framework/Sparkle"
 test -x "$framework/Autoupdate"

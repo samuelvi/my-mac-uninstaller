@@ -6,6 +6,7 @@ key=$SPARKLE_PRIVATE_KEY
 unset SPARKLE_PRIVATE_KEY
 : "${GITHUB_REF_NAME:?Missing release tag}"
 : "${GITHUB_REPOSITORY:?Missing repository}"
+[[ "$GITHUB_REPOSITORY" == "samuelvi/my-mac-uninstaller" ]] || { echo "Unexpected release repository" >&2; exit 1; }
 signer="$PWD/build/Derived/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
 plist="$PWD/build/Derived/Build/Products/Release/MyMacUninstaller.app/Contents/Info.plist"
 cd "${1:?Missing artifact directory}"
@@ -33,6 +34,7 @@ guard key.isValidSignature(signature, for: archive) else {
 SWIFT
 
 bundle=$(plutil -extract CFBundleIdentifier raw "$plist")
+[[ "$bundle" == "org.mymacuninstaller.app" ]] || { echo "Unexpected app identifier" >&2; exit 1; }
 build=$(plutil -extract CFBundleVersion raw "$plist")
 version=$(plutil -extract CFBundleShortVersionString raw "$plist")
 minimum=$(plutil -extract LSMinimumSystemVersion raw "$plist")

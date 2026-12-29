@@ -48,8 +48,6 @@ struct Preferences: View {
 
 private struct AppUpdateSettings: View {
     @Bindable var updater: AppUpdater
-    @State private var token = ""
-    private var trimmed: String { token.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         Section("MyMacUninstaller") {
@@ -65,21 +63,10 @@ private struct AppUpdateSettings: View {
             }
             if updater.configured {
                 Toggle(tr("Check daily while open", "Buscar a diario mientras esté abierta"), isOn: $updater.daily)
-                Text(tr("Private releases require a GitHub token with read-only Contents access to samuelvi/my-mac-uninstaller.",
-                        "Las versiones privadas requieren un token de GitHub con acceso de solo lectura a Contents de samuelvi/my-mac-uninstaller."))
+                    .accessibilityIdentifier("dailyAppUpdates")
+                Text(tr("Checks public releases on GitHub without signing in. You decide whether to install each update.",
+                        "Consulta las versiones públicas de GitHub sin iniciar sesión. Tú decides si instalas cada actualización."))
                     .font(.callout).foregroundStyle(.secondary)
-                HStack {
-                    SecureField(tr("GitHub token", "Token de GitHub"), text: $token)
-                    Button(tr("Save in Keychain", "Guardar en el llavero")) {
-                        updater.setToken(trimmed)
-                        token = ""
-                    }.disabled(trimmed.isEmpty || trimmed.contains(where: \.isWhitespace))
-                    Button(tr("Remove token", "Eliminar token")) {
-                        token = ""
-                        updater.setToken(nil)
-                    }
-                }
-                if let message = updater.message { Text(message).font(.callout) }
             } else {
                 Text(tr("This build has no Sparkle public key.", "Esta compilación no incluye la clave pública de Sparkle."))
             }
