@@ -7,7 +7,9 @@ struct Confirmation: View {
 
     private var warning: String {
         switch proposal {
-        case .remove, .cleanup: tr("Only the following items will move to Trash. Keep them there to allow recovery.",
+        case .remove: tr("Finder may ask for authorization. Cancelling leaves the app and preferences in place. Keep items in Trash for recovery.",
+                         "Finder puede pedir autorización. Si cancelas, se conservan la app y sus preferencias. No vacíes la Papelera si quieres restaurarlas.")
+        case .cleanup: tr("Only the following items will move to Trash. Keep them there to allow recovery.",
                           "Solo estos elementos irán a la Papelera. Consérvalos allí para poder restaurarlos.")
         case .vendor: tr("The vendor controls removal. Its changes cannot be undone from History.",
                          "El fabricante controla la desinstalación. Sus cambios no se pueden deshacer desde Historial.")

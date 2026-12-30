@@ -22,9 +22,11 @@ import AppKit
         didSet { UserDefaults.standard.set(try? JSONEncoder().encode(followUps), forKey: "removedApps") }
     }
     var reviewID: String?
+    private(set) var deniedApp: RemovedApp?
+    var selectedAppID: String?
     private(set) var macResults: [String: MacUpdateResult] = [:]
     private(set) var macProgress: String?
-    @ObservationIgnored private var macCheck: Task<Void, Never>?
+    private var macCheck: Task<Void, Never>?
     private(set) var ignored = Set(UserDefaults.standard.stringArray(forKey: "ignored") ?? [])
     @ObservationIgnored var context: ModelContext?
 
@@ -54,6 +56,28 @@ import AppKit
         perform { try await self.reload() }
     }
 
+    var installedCopy: Bool {
+        Scanner.roots.contains { Bundle.main.bundleURL.path.hasPrefix($0.path + "/") }
+    }
+
+    var canRelaunch: Bool {
+        installedCopy && !busy && proposal == nil && macCheck == nil && !appUpdates.checking
+    }
+
+    func relaunch() {
+        guard canRelaunch else { return }
+        perform {
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.createsNewApplicationInstance = true
+            let replacement = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
+            guard !replacement.isTerminated, replacement.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+                throw Problem(tr("Quit with ⌘Q and reopen MyMacUninstaller from Applications.",
+                                 "Sal con ⌘Q y vuelve a abrir MyMacUninstaller desde Aplicaciones."))
+            }
+            NSApp.terminate(nil)
+        }
+    }
+
     func configureBrew(enabled: Bool) {
         guard !busy, proposal == nil else { return }
         brew.enabled = enabled
@@ -68,6 +92,9 @@ import AppKit
         macResults = [:]
         let exclusions = ignored
         inventory = try await Task.detached { try Uninstaller.inventory(ignored: exclusions) }.value
+        if let app = deniedApp, inventory?.apps.contains(where: { $0.id == app.path && $0.bundle == app.bundle }) != true {
+            deniedApp = nil
+        }
         do {
             receipts = try await Task.detached { try Uninstaller.recovery.journal.history() }.value
         } catch {
@@ -91,6 +118,7 @@ import AppKit
 
     func dismissFollowUp(_ app: RemovedApp) {
         followUps.removeAll { $0.id == app.id }
+        if deniedApp == app { deniedApp = nil }
         if reviewID == app.id { reviewID = nil }
     }
 
@@ -223,6 +251,7 @@ import AppKit
             return
         }
         var failures: [String] = []
+        var trashIssue: AppTrashIssue?
         do {
             for plan in proposal.plans { try log(plan.command, plan.previousVersions) }
             if case .macUpdate(let app) = proposal {
@@ -240,7 +269,7 @@ import AppKit
                 }
             } else {
                 _ = try await Task.detached {
-                    try proposal.execute(ignored: exclusions, allowedBrew: allowedBrew)
+                    try await proposal.execute(ignored: exclusions, allowedBrew: allowedBrew)
                 }.value
                 switch proposal {
                 case .remove(let review, _): reviewLeftovers(review.app)
@@ -248,12 +277,20 @@ import AppKit
                 default: notice = proposal.title + "\n" + tr("Operation completed.", "Operación completada.")
                 }
             }
+        } catch let issue as AppTrashIssue {
+            trashIssue = issue
+            if issue == .denied, case .remove(let review, _) = proposal {
+                reviewLeftovers(review.app)
+                deniedApp = RemovedApp(review.app)
+                page = .permissions
+            }
         } catch {
             failures.append(error.localizedDescription)
         }
 
         let status: String
-        if !failures.isEmpty { status = tr("Check the result.", "Revisa el resultado.") }
+        if let trashIssue { status = trashIssue.localizedDescription }
+        else if !failures.isEmpty { status = tr("Check the result.", "Revisa el resultado.") }
         else if case .macUpdate = proposal { status = tr("Sparkle session ended", "Sesión de Sparkle finalizada") }
         else { status = tr("Command completed", "Operación ejecutada") }
         do { try log(proposal.title, status) }
@@ -269,5 +306,6 @@ import AppKit
         }
         catch { failures.append(tr("Refresh failed: ", "Falló la actualización: ") + error.localizedDescription) }
         guard failures.isEmpty else { throw Problem(([status] + failures).joined(separator: "\n")) }
+        if let trashIssue, trashIssue == .cancelled || deniedApp == nil { throw trashIssue }
     }
 }

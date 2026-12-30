@@ -13,14 +13,14 @@ struct Recovery: Sendable {
     }
 
     func execute(_ review: Review, selected: Set<String>, current: Review,
-                 validate: () throws -> Void, move: (URL) throws -> URL) throws -> Receipt {
+                 validate: () throws -> Void, move: (URL) async throws -> URL) async throws -> Receipt {
         let choices = try review.confirmedItems(selected, current: current)
         guard scope.permitsApp(review.app.url, bundle: review.app.bundle) else { throw Problem(review.app.id) }
-        return try moveToTrash(RemovedApp(review.app), choices: choices, validate: validate, move: move)
+        return try await moveToTrash(RemovedApp(review.app), choices: choices, validate: validate, move: move)
     }
 
     func clean(_ review: Cleanup, selected: Set<String>, current: Cleanup,
-               validate: () throws -> Void, move: (URL) throws -> URL) throws -> Receipt {
+               validate: () throws -> Void, move: (URL) async throws -> URL) async throws -> Receipt {
         let choices = try review.confirmedItems(selected, current: current)
         for item in choices {
             guard let stamp = item.stamp,
@@ -28,11 +28,11 @@ struct Recovery: Sendable {
                 throw Problem(item.id)
             }
         }
-        return try moveToTrash(review.app, choices: choices, validate: validate, move: move)
+        return try await moveToTrash(review.app, choices: choices, validate: validate, move: move)
     }
 
     private func moveToTrash(_ app: RemovedApp, choices: [Candidate],
-                             validate: () throws -> Void, move: (URL) throws -> URL) throws -> Receipt {
+                             validate: () throws -> Void, move: (URL) async throws -> URL) async throws -> Receipt {
         let entries = try choices.map { item -> Receipt.Entry in
             guard let stamp = item.stamp,
                   scope.permits(item.url, bundle: app.bundle, directory: stamp.directory) else {
@@ -52,17 +52,28 @@ struct Recovery: Sendable {
                 let entry = entries[index]
                 record.entries[index].state = .moving
                 try journal.save(record)
+                try validate()
                 try checkParent(entry)
                 try entry.stamp.verify(entry.original)
-                try validate()
-                let destination = try move(entry.original)
-                record.entries[index].destination = destination
-                record.entries[index].state = .trashed
-                try journal.save(record)
-                guard destination.deletingLastPathComponent().path == trash.path,
+                let destination: URL
+                do {
+                    destination = try await move(entry.original)
+                } catch {
+                    if choices[index].safety == .application, let issue = AppTrashIssue(error),
+                       (try? Stamp.read(entry.original)) == entry.stamp {
+                        record.entries[index].state = .failed
+                        throw issue
+                    }
+                    throw error
+                }
+                guard destination.isFileURL, destination.path == destination.standardizedFileURL.path,
+                      destination.deletingLastPathComponent().path == trash.path,
                       !FileManager.default.fileExists(atPath: entry.original.path) else {
                     throw Problem(tr("Check Trash manually", "Revisa la Papelera manualmente"))
                 }
+                record.entries[index].destination = destination
+                record.entries[index].state = .trashed
+                try journal.save(record)
             }
         } catch {
             record.issue = error.localizedDescription

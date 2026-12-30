@@ -46,5 +46,13 @@ final class LaunchTests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["dailyAppUpdates"].exists)
         }
         capture(window, name: "Settings")
+        app.descendants(matching: .any)["permissions"].click()
+        XCTAssertTrue(app.buttons["openAppManagement"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["restartApp"].exists)
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
+        capture(window, name: "Permissions")
+        app.buttons["reviewAfterPermissions"].click()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["confirmOperation"].exists)
     }
 }

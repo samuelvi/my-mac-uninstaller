@@ -26,7 +26,7 @@ struct Workspace: View {
                         Label(tr("More options", "Más opciones"), systemImage: "ellipsis.circle")
                     }
                 }
-                Section(tr("General", "General")) { navigation([.history]) }
+                Section(tr("General", "General")) { navigation([.history, .permissions]) }
             }
             .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 186, ideal: 214, max: 265)
@@ -91,6 +91,7 @@ struct Workspace: View {
         switch session.page {
         case .settings: Preferences(session: session)
         case .history: Activity(session: session)
+        case .permissions: PermissionGuide(session: session)
         case .apps: Applications(session: session)
         case .macUpdates: MacUpdates(session: session)
         case .remnants: Remnants(session: session)

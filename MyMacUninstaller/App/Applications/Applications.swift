@@ -36,7 +36,6 @@ extension AppEntry {
 struct Applications: View {
     @Bindable var session: Session
     @State private var filter = AppFilter.all
-    @State private var selectedID: String?
 
     var body: some View {
         let entries = session.catalog.entries
@@ -44,7 +43,7 @@ struct Applications: View {
             filter.includes($0) && (session.query.isEmpty ||
                 ($0.app.name + " " + $0.app.bundle).localizedCaseInsensitiveContains(session.query))
         }
-        let current = visible.first { $0.id == selectedID } ?? visible.first { $0.protection == nil } ?? visible.first
+        let current = visible.first { $0.id == session.selectedAppID } ?? visible.first { $0.protection == nil } ?? visible.first
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 Picker(tr("Show", "Mostrar"), selection: $filter) {
@@ -78,7 +77,7 @@ struct Applications: View {
                 GeometryReader { area in
                     HSplitView {
                         ScrollViewReader { reader in
-                            List(visible, selection: Binding<String?>(get: { current.id }, set: { selectedID = $0 })) { entry in
+                            List(visible, selection: Binding<String?>(get: { current.id }, set: { session.selectedAppID = $0 })) { entry in
                                 AppRow(entry: entry).tag(entry.id).id(entry.id)
                             }
                             .listStyle(.inset)
@@ -104,7 +103,7 @@ struct Applications: View {
             guard urls.count == 1, let url = urls.first, entries.contains(where: { $0.id == url.path }) else { return false }
             filter = .all
             session.query = ""
-            selectedID = url.path
+            session.selectedAppID = url.path
             return true
         }
     }

@@ -18,6 +18,11 @@ struct CleanupPanel: View {
             }
             if let issue {
                 Label(issue, systemImage: "exclamationmark.triangle")
+                if session.inventory?.apps.contains(where: { $0.id == target.path && $0.bundle == target.bundle }) == true {
+                    Button(tr("Show in Finder", "Mostrar en Finder")) {
+                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: target.path)])
+                    }
+                }
             } else if let cleanup {
                 if cleanup.items.isEmpty {
                     Label(tr("No accessible leftovers found in the checked paths.",

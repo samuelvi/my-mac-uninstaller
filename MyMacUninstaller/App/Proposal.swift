@@ -58,12 +58,12 @@ enum Proposal: Identifiable, Sendable {
         }
     }
 
-    func execute(ignored: Set<String>, allowedBrew: Brew?) throws -> String? {
+    func execute(ignored: Set<String>, allowedBrew: Brew?) async throws -> String? {
         switch self {
         case .remove(let review, let selected):
-            try Uninstaller.remove(review, selected: selected, ignored: ignored, allowBrew: allowedBrew != nil)
+            try await Uninstaller.remove(review, selected: selected, ignored: ignored, allowBrew: allowedBrew != nil)
         case .cleanup(let review, let selected):
-            try Uninstaller.clean(review, selected: selected, ignored: ignored)
+            try await Uninstaller.clean(review, selected: selected, ignored: ignored)
         case .vendor, .macUpdate: throw Problem("Requires an interactive session")
         case .restore(let receipt, let path):
             try Uninstaller.restore(receipt, only: path)

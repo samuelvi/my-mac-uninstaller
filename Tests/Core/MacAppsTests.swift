@@ -21,7 +21,7 @@ import Testing
     #expect(!VendorTool.matches("Uninstall Demo.sh", appName: "Demo", sharedFolder: false))
 }
 
-@Test func reviewResiduesOnlyAfterRemovalAndRestoreOnlySelectedFiles() throws {
+@Test func reviewResiduesOnlyAfterRemovalAndRestoreOnlySelectedFiles() async throws {
     let f = try Fixture()
     defer { try? f.clear() }
     let app = RemovedApp(f.app)
@@ -47,14 +47,14 @@ import Testing
     #expect(Set(review.items.map(\.id)) == [cache.path, link.path, f.prefs.path, host.path])
     #expect(scope.permitsResidue(host, bundle: app.bundle, directory: false))
     #expect(throws: Problem.self) { try review.confirmedItems([link.path], current: review) }
-    let record = try f.recovery.clean(review, selected: [cache.path], current: review, validate: {}, move: f.move)
+    let record = try await f.recovery.clean(review, selected: [cache.path], current: review, validate: {}, move: f.move)
     #expect(!fm.fileExists(atPath: cache.path))
     #expect(fm.fileExists(atPath: f.prefs.path))
     try f.recovery.restore(record, move: fm.moveItem)
     #expect(fm.fileExists(atPath: cache.path))
 }
 
-@Test func cleanupRefusesStalePreferencesAndForeignPathsBeforeMovingAnything() throws {
+@Test func cleanupRefusesStalePreferencesAndForeignPathsBeforeMovingAnything() async throws {
     let f = try Fixture()
     defer { try? f.clear() }
     let app = RemovedApp(f.app)
@@ -63,14 +63,14 @@ import Testing
     let before = Cleanup(app: app, items: scope.residues(for: app))
     try Data("new".utf8).write(to: f.prefs, options: .atomic)
     let after = Cleanup(app: app, items: scope.residues(for: app))
-    #expect(throws: Problem.self) {
-        try f.recovery.clean(before, selected: [f.prefs.path], current: after, validate: {}, move: f.move)
+    await #expect(throws: Problem.self) {
+        try await f.recovery.clean(before, selected: [f.prefs.path], current: after, validate: {}, move: f.move)
     }
     let other = scope.library.appendingPathComponent("Application Support/\(app.bundle).extra")
     try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
     let forged = Cleanup(app: app, items: [Candidate(url: other, safety: .optional, reason: "", size: 0, stamp: try Stamp.read(other))])
-    #expect(throws: Problem.self) {
-        try f.recovery.clean(forged, selected: [other.path], current: forged, validate: {}, move: f.move)
+    await #expect(throws: Problem.self) {
+        try await f.recovery.clean(forged, selected: [other.path], current: forged, validate: {}, move: f.move)
     }
     #expect(try f.recovery.journal.history().isEmpty)
     #expect(try Data(contentsOf: f.prefs) == Data("new".utf8))

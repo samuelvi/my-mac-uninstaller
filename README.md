@@ -8,6 +8,10 @@ Descarga el [DMG de la última versión estable](https://github.com/samuelvi/my-
 
 El DMG no está firmado. La app tiene firma ad hoc, sin notarización de Apple. Gatekeeper puede impedir su apertura. Para verificar una descarga, compara `shasum -a 256 MyMacUninstaller-arm64.dmg` con su entrada en `SHA256SUMS` de la misma [Release](https://github.com/samuelvi/my-mac-uninstaller/releases).
 
+Consulta la [guía de instalación y permisos](scripts/installation.txt) incluida en la imagen. Si macOS bloquea la primera apertura, sigue las [instrucciones de Apple](https://support.apple.com/es-es/guide/mac-help/mh40616/mac) solo si confías en la descarga.
+
+Si macOS deniega el traslado de una aplicación, **General > Permisos** muestra la copia en uso y permite abrir **Ajustes del Sistema > Privacidad y seguridad > Gestión de apps**. Al volver se recarga el inventario; esto no acredita permiso de escritura. Si el cambio no surte efecto, pulsa **Reiniciar MyMacUninstaller…** o sal con ⌘Q y abre la copia instalada. La app vuelve a simulación y debes confirmar de nuevo la operación. Finder puede pedir además autorización de administrador. Si haces el traslado manualmente, revisa **Residuos** y usa Finder para restaurar la app.
+
 Las versiones con clave pública consultan GitHub a diario mientras la ventana está abierta. No necesitas cuenta ni token. Desactiva la búsqueda diaria desde **Ajustes > MyMacUninstaller** o usa **MyMacUninstaller > Buscar actualizaciones…** en cualquier momento. Sparkle verifica la firma del catálogo y del ZIP y te pide confirmación antes de instalar. Solo se ofrecen versiones estables. Para reinstalar la misma versión, usa el DMG.
 
 Las compilaciones de prueba siguen disponibles en **Actions > macOS > Artifacts**. Sin clave pública, la búsqueda de actualizaciones queda desactivada. Consulta [configuración y publicación](docs/deliverables/Validacion.md#configurar-sparkle-una-vez).

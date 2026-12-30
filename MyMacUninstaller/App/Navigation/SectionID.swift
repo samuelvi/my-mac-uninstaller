@@ -1,6 +1,6 @@
 enum SectionID: String, CaseIterable, Identifiable {
     case apps, macUpdates, remnants, installed, discover, updates, dependencies,
-         services, taps, alerts, patches, coverage, history, settings
+         services, taps, alerts, patches, coverage, history, permissions, settings
     var id: Self { self }
     var info: (String, String) {
         switch self {
@@ -17,6 +17,7 @@ enum SectionID: String, CaseIterable, Identifiable {
         case .patches: (tr("Patches", "Parches"), "bandage")
         case .coverage: (tr("Coverage", "Cobertura"), "checklist")
         case .history: (tr("History", "Historial"), "clock.arrow.circlepath")
+        case .permissions: (tr("Permissions", "Permisos"), "lock.shield")
         case .settings: (tr("Settings", "Ajustes"), "gear")
         }
     }

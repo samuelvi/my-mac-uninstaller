@@ -1,0 +1,41 @@
+MyMacUninstaller · Instalación y permisos
+
+1. Si ya tenías otra versión abierta, sal con ⌘Q. Arrastra MyMacUninstaller
+   a Aplicaciones. Expulsa la imagen de disco y abre la copia de Aplicaciones.
+
+2. Si macOS no puede verificar el desarrollador, cierra el aviso. La app tiene
+   firma ad hoc y no está notarizada. Solo si confías en la descarga, abre
+   Ajustes del Sistema > Privacidad y seguridad. En Seguridad, busca el aviso
+   de MyMacUninstaller y pulsa «Abrir igualmente». Si macOS detecta software
+   malicioso o indica que la app está dañada, no la abras.
+
+3. Si macOS pide permiso para eliminar otras apps, revisa Privacidad y
+   seguridad > Gestión de apps. Activa MyMacUninstaller si quieres permitirlo.
+   Si se ofrece «Salir y volver a abrir», acepta. También puedes pulsar ⌘Q
+   y abrir MyMacUninstaller desde Aplicaciones. Cerrar la ventana no basta.
+
+La app arranca en simulación. En General > Permisos puedes comprobar qué
+copia estás usando y reiniciar solo MyMacUninstaller.
+
+https://support.apple.com/es-es/guide/mac-help/mh40616/mac
+
+MyMacUninstaller · Installation and permissions
+
+1. If another version is running, quit it with ⌘Q. Drag MyMacUninstaller
+   to Applications. Eject the disk image and open the installed copy.
+
+2. If macOS cannot verify the developer, dismiss the alert. This app is ad hoc
+   signed and not notarized. Only if you trust the download, open System
+   Settings > Privacy & Security. Under Security, find the MyMacUninstaller
+   message and click Open Anyway. Do not open the app if macOS reports
+   malware or says the app is damaged.
+
+3. If macOS asks for permission to remove other apps, check Privacy & Security
+   > App Management. Enable MyMacUninstaller if you want to grant access.
+   Choose Quit & Reopen if offered, or quit with ⌘Q and open MyMacUninstaller
+   from Applications. Closing the window is not enough.
+
+The app starts in simulation mode. Use General > Permissions to check
+which copy is running and restart only MyMacUninstaller.
+
+https://support.apple.com/guide/mac-help/mh40616/mac

@@ -18,6 +18,7 @@ name=MyMacUninstaller-arm64
 codesign --verify --deep --strict --verbose=2 "$app"
 ditto -c -k --keepParent "$app" "$work/artifacts/$name.zip"
 ln -s /Applications "$work/image/Applications"
+cp scripts/installation.txt "$work/image/Instalación - Read Me.txt"
 dmg="$work/artifacts/$name.dmg"
 hdiutil create -volname MyMacUninstaller -srcfolder "$work/image" -format UDZO "$dmg"
 if codesign --display "$dmg" 2>/dev/null; then

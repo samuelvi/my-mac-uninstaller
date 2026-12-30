@@ -110,11 +110,20 @@ enum Uninstaller {
         try prefix.client.verifyOwner(package, app: fresh)
     }
 
-    static func remove(_ review: Review, selected: Set<String>, ignored: Set<String>, allowBrew: Bool) throws {
+    static func remove(_ review: Review, selected: Set<String>, ignored: Set<String>, allowBrew: Bool) async throws {
         let current = try inspect(review.app, ignored: ignored, allowBrew: allowBrew)
-        _ = try recovery.execute(review, selected: selected, current: current, validate: {
+        _ = try await recovery.execute(review, selected: selected, current: current, validate: {
             guard !Scanner.running(review.app) else { throw Problem(review.app.name) }
-        }, move: trash)
+        }) { url in
+            guard url.path == review.app.id else { return try trash(url) }
+            // Finder can present system authorization for apps the user doesn't own.
+            let moved = try await NSWorkspace.shared.recycle([url])
+            guard let destination = moved.first(where: { $0.key.path == url.path })?.value else {
+                throw Problem(tr("Finder did not confirm the move. Check Trash.",
+                                 "Finder no confirmó el traslado. Revisa la Papelera."))
+            }
+            return destination
+        }
     }
 
     private static func trash(_ url: URL) throws -> URL {
@@ -155,10 +164,10 @@ enum Uninstaller {
         return Cleanup(app: app, items: safety.scope.residues(for: app))
     }
 
-    static func clean(_ review: Cleanup, selected: Set<String>, ignored: Set<String>) throws {
+    static func clean(_ review: Cleanup, selected: Set<String>, ignored: Set<String>) async throws {
         let safety = try engine(ignored)
         let current = try leftovers(review.app, ignored: ignored)
-        _ = try recovery.clean(review, selected: selected, current: current, validate: {
+        _ = try await recovery.clean(review, selected: selected, current: current, validate: {
             try validateCleanup(review.app, safety: safety)
         }, move: trash)
     }

@@ -42,13 +42,13 @@ struct Fixture {
     func clear() throws { try FileManager.default.removeItem(at: root) }
 }
 
-@Test func journalRoundTripAndConflict() throws {
+@Test func journalRoundTripAndConflict() async throws {
     let f = try Fixture()
     defer { try? f.clear() }
     let plan = f.review
     try #require(plan.blockers.isEmpty)
     try #require(plan.items.map(\.safety) == [.application, .optional])
-    let record = try f.recovery.execute(plan, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
+    let record = try await f.recovery.execute(plan, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
     #expect(try f.recovery.journal.history().first?.entries.count == 2)
     try Data("new".utf8).write(to: f.prefs)
     #expect(throws: Problem.self) { try f.recovery.restore(record, move: FileManager.default.moveItem) }
@@ -59,11 +59,54 @@ struct Fixture {
     #expect(try f.recovery.journal.load(record.id).entries.allSatisfy { $0.state == .restored })
 }
 
-@Test func interruptedOperationRecoversFirstItem() throws {
+@Test func deniedOrCancelledTrashKeepsPreferencesAndAllowsFreshReview() async throws {
     let f = try Fixture()
     defer { try? f.clear() }
-    #expect(throws: Problem.self) {
-        _ = try f.recovery.execute(f.review, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}) { url in
+    let selected: Set = [f.app.id, f.prefs.path]
+    let denied = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError, userInfo: [
+        NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))
+    ])
+    let cancelled = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError, userInfo: [
+        NSUnderlyingErrorKey: NSError(domain: NSOSStatusErrorDomain, code: -128)
+    ])
+    for (error, expected) in [(denied, AppTrashIssue.denied), (cancelled, .cancelled)] {
+        await #expect(throws: expected) {
+            _ = try await f.recovery.execute(f.review, selected: selected, current: f.review, validate: {}) { url in
+                #expect(url.path == f.app.id)
+                throw error
+            }
+        }
+        #expect(FileManager.default.fileExists(atPath: f.app.id))
+        #expect(try Data(contentsOf: f.prefs) == Data("settings".utf8))
+    }
+    let attempts = try f.recovery.journal.history()
+    #expect(attempts.count == 2)
+    #expect(attempts.allSatisfy { $0.entries.map(\.state) == [.failed, .prepared] && $0.restorePaths().isEmpty })
+    let result = try await f.recovery.execute(f.review, selected: [f.app.id], current: f.review, validate: {}, move: f.move)
+    #expect(result.restorePaths() == [f.app.id])
+    #expect(FileManager.default.fileExists(atPath: f.prefs.path))
+}
+
+@Test func uncertainMoveCannotAuthorizePreferenceRemoval() async throws {
+    let f = try Fixture()
+    defer { try? f.clear() }
+    await #expect(throws: Problem.self) {
+        _ = try await f.recovery.execute(f.review, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}) { url in
+            _ = try f.move(url)
+            return f.root.appendingPathComponent("Demo.app")
+        }
+    }
+    let saved = try #require(f.recovery.journal.history().first)
+    #expect(saved.entries.map(\.state) == [.moving, .prepared])
+    #expect(saved.restorePaths().isEmpty)
+    #expect(FileManager.default.fileExists(atPath: f.prefs.path))
+}
+
+@Test func interruptedOperationRecoversFirstItem() async throws {
+    let f = try Fixture()
+    defer { try? f.clear() }
+    await #expect(throws: Problem.self) {
+        _ = try await f.recovery.execute(f.review, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}) { url in
             if url.path == f.prefs.path { throw Problem("simulated failure") }
             return try f.move(url)
         }
@@ -76,18 +119,18 @@ struct Fixture {
     #expect(try f.recovery.journal.load(saved.id).issue != nil)
 }
 
-@Test func refuseReplacedFileBeforeFirstMove() throws {
+@Test func refuseReplacedFileBeforeFirstMove() async throws {
     let f = try Fixture()
     defer { try? f.clear() }
     let plan = f.review
     try Data("replacement".utf8).write(to: f.prefs, options: .atomic)
-    #expect(throws: Problem.self) {
-        _ = try f.recovery.execute(plan, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
+    await #expect(throws: Problem.self) {
+        _ = try await f.recovery.execute(plan, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
     }
     #expect(FileManager.default.fileExists(atPath: f.app.id))
 }
 
-@Test func protectedLinksAndDuplicateIdentity() throws {
+@Test func protectedLinksAndDuplicateIdentity() async throws {
     let f = try Fixture()
     defer { try? f.clear() }
     let duplicate = f.engine.review(f.app, inventory: [f.app, f.app])
@@ -95,29 +138,29 @@ struct Fixture {
     try FileManager.default.removeItem(at: f.prefs)
     try FileManager.default.createSymbolicLink(at: f.prefs, withDestinationURL: f.app.url)
     #expect(f.review.items.last?.safety == .blocked)
-    #expect(throws: Problem.self) {
-        _ = try f.recovery.execute(f.review, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
+    await #expect(throws: Problem.self) {
+        _ = try await f.recovery.execute(f.review, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
     }
     #expect(!RemovalScope.validID("../evil"))
     #expect(!RemovalScope.validID("org..demo"))
 }
 
-@Test func activeAppAndUnexpectedItemsAreBlocked() throws {
+@Test func activeAppAndUnexpectedItemsAreBlocked() async throws {
     let f = try Fixture()
     defer { try? f.clear() }
     let plan = f.review
-    #expect(throws: Problem.self) {
-        _ = try f.recovery.execute(plan, selected: [f.app.id], current: f.review, validate: { throw Problem("running") }, move: f.move)
+    await #expect(throws: Problem.self) {
+        _ = try await f.recovery.execute(plan, selected: [f.app.id], current: f.review, validate: { throw Problem("running") }, move: f.move)
     }
-    #expect(throws: Problem.self) {
-        _ = try f.recovery.execute(plan, selected: [f.app.id, f.root.appendingPathComponent("Documents").path],
+    await #expect(throws: Problem.self) {
+        _ = try await f.recovery.execute(plan, selected: [f.app.id, f.root.appendingPathComponent("Documents").path],
                                    current: f.review, validate: {}, move: f.move)
     }
     #expect(try f.recovery.journal.history().isEmpty)
     #expect(FileManager.default.fileExists(atPath: f.app.id))
 }
 
-@Test func keepCachesSupportAndSimilarNames() throws {
+@Test func keepCachesSupportAndSimilarNames() async throws {
     let f = try Fixture()
     defer { try? f.clear() }
     let fm = FileManager.default
@@ -127,15 +170,15 @@ struct Fixture {
     let review = f.review
     #expect(review.items.filter { $0.safety == .protected }.count == 2)
     #expect(!review.items.contains { $0.id.hasSuffix(".extra") })
-    _ = try f.recovery.execute(review, selected: [f.app.id], current: f.review, validate: {}, move: f.move)
+    _ = try await f.recovery.execute(review, selected: [f.app.id], current: f.review, validate: {}, move: f.move)
     #expect(fm.fileExists(atPath: f.prefs.path))
     #expect(fm.fileExists(atPath: f.engine.scope.library.appendingPathComponent("Caches/org.example.demo").path))
 }
 
-@Test func staleRestoreCannotSilentlyChangeTheConfirmedSelection() throws {
+@Test func staleRestoreCannotSilentlyChangeTheConfirmedSelection() async throws {
     let f = try Fixture()
     defer { try? f.clear() }
-    let record = try f.recovery.execute(f.review, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
+    let record = try await f.recovery.execute(f.review, selected: [f.app.id, f.prefs.path], current: f.review, validate: {}, move: f.move)
     try f.recovery.restore(record, only: f.prefs.path, move: FileManager.default.moveItem)
     #expect(throws: Problem.self) {
         try f.recovery.restore(record, move: FileManager.default.moveItem)
@@ -153,13 +196,13 @@ struct Fixture {
     #expect(review.items.first { $0.id == f.prefs.path }?.safety == .protected)
 }
 
-@Test func newBlockerCancelsRemovalBeforeWritingTheJournal() throws {
+@Test func newBlockerCancelsRemovalBeforeWritingTheJournal() async throws {
     let f = try Fixture()
     defer { try? f.clear() }
     let confirmed = f.review
     let current = f.engine.review(f.app, inventory: [f.app], running: true)
-    #expect(throws: Problem.self) {
-        _ = try f.recovery.execute(confirmed, selected: confirmed.initialSelection, current: current,
+    await #expect(throws: Problem.self) {
+        _ = try await f.recovery.execute(confirmed, selected: confirmed.initialSelection, current: current,
                                    validate: {}, move: f.move)
     }
     #expect(try f.recovery.journal.history().isEmpty)
